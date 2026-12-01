@@ -239,12 +239,29 @@ function renderSummary() {
   setMacro("c", s.c, st.carbs_target_g, "carbs");
   setMacro("f", s.f, st.fat_target_g, "fat");
 
-  const pLeft = Math.max(0, st.protein_target_g - s.p), calLeft = st.calorie_target - s.cal;
-  const head = pLeft > 0 ? `About ${Math.round(pLeft)} g protein left to reach your target.` : "Protein target met. Keep meals normal and let the day unfold.";
-  const body = calLeft >= 0
-    ? `About ${kcal(calLeft)} calories left in ${state.selectedDate === today() ? "today's" : "this day's"} target.`
-    : `You're ${kcal(-calLeft)} calories above ${state.selectedDate === today() ? "today's" : "this day's"} target. No compensation needed; use hunger, energy, and training needs to guide your next meal.`;
-  $("tldr").innerHTML = `<strong>${esc(head)}</strong><p>${esc(body)}</p>`;
+  const entries = entriesOn(state.selectedDate);
+  const rem = Math.max(0, st.protein_target_g - s.p);
+  const loggedProtein = Math.round(s.p);
+
+  let recommendation;
+  if (entries.length === 0) {
+    recommendation = "Log your first meal and I'll help you spread your protein across the day.";
+  } else if (rem <= 0) {
+    recommendation = "You've reached your protein goal for today. No need to chase extra protein. Just eat normally and focus on recovery.";
+  } else if (rem <= 15) {
+    recommendation = `You've had ${loggedProtein}g of protein so far. You're only about ${fmt(rem)}g away from your goal. A protein-rich snack or part of your next meal should get you there.`;
+  } else {
+    const hasDinner = entries.some((e) => e.meal === "Dinner");
+    if (!hasDinner) {
+      const dinnerProtein = Math.round((rem * 2 / 3) / 5) * 5;
+      const snackProtein = Math.round((rem - dinnerProtein) / 5) * 5;
+      recommendation = `You've had ${loggedProtein}g of protein so far, with about ${fmt(rem)}g left today. Aim for around ${dinnerProtein}g at dinner and ${snackProtein}g with an evening snack.`;
+    } else {
+      recommendation = `You've had ${loggedProtein}g of protein so far, with about ${fmt(rem)}g left. Dinner is logged, so spread the rest across anything else you eat. No need to force it all into one snack.`;
+    }
+  }
+
+  $("tldr").textContent = recommendation;
 }
 
 function renderLog() {
