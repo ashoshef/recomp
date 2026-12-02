@@ -3,7 +3,9 @@ RECOMP FOOD LOG — NETLIFY DEPLOY
 This is a static web app that uses your Supabase project for authentication and data storage.
 
 DEPLOY (Git-connected or Netlify CLI; drag-and-drop does NOT deploy functions)
-1. Apply supabase/migrations/20261202000000_recomp_coach.sql in the Supabase SQL editor.
+1. Apply, in order, in the Supabase SQL editor (or `supabase db push`):
+   supabase/migrations/20261202000000_recomp_coach.sql
+   supabase/migrations/20261202010000_recomp_coach_conversations.sql
 2. Push this repo and connect it in Netlify (Add new project > Import from Git), or run
    `npm i -g netlify-cli && netlify login && netlify deploy --prod`.
    netlify.toml publishes the repo root and bundles netlify/functions/chat.mjs (npm install runs automatically).
@@ -22,7 +24,13 @@ FEATURES
 - 30-day history with 14-day calorie/protein charts and summary stats, CSV export
 - Daily weigh-ins (weight_entries table) with 7-day average and 30-day weight trend chart
 - Editable daily targets (calories, protein, carbs, fat, body weight) saved to recomp_settings
-- Recomp Coach: AI chat that logs/corrects food via Netlify Function (OpenAI Responses API)
+- Recomp Coach: conversational AI coach (OpenAI Responses API via a Netlify Function)
+  * Multi-turn: nutrition, meal planning, training/recovery, recomp strategy
+  * Conversations and messages persist in Supabase (chat_conversations, chat_messages), resume from the
+    History button, and can be deleted one at a time or all at once; RLS limits every row to its owner
+  * The last ~30 stored messages are sent to the model each turn, plus fresh context: today's totals,
+    targets, the previous 6 days, 4 weeks of weigh-ins and a curated profile (coach_profiles)
+  * Food is logged/corrected only through explicit function calls; questions and plans never create entries
 - Responsive layout for phone/desktop, automatic light/dark theme
 - Data persists in Supabase and syncs across devices
 

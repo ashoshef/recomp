@@ -171,6 +171,7 @@ async function startApp() {
     state.settings = { ...DEFAULT_SETTINGS, ...stripNulls(created) };
   }
   fillTargetsForm();
+  chat.start();   // resume the latest coach conversation; never blocks or breaks the dashboard
   await refresh();
 }
 function stripNulls(o) { return Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== null && v !== undefined)); }
@@ -717,7 +718,9 @@ db.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT" && state.user) location.reload();
 });
 
-initChat({
+const chat = initChat({
+  db,
+  getUserId: () => state.user?.id,
   getToken: async () => (await db.auth.getSession()).data.session?.access_token || null,
   // The coach changed data server-side: reload from Supabase so the dashboard shows verified rows.
   onDataChanged: () => refresh().catch((err) => toast(err.message, true)),

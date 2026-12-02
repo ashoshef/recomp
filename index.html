@@ -225,20 +225,25 @@
         <div class="chat-head">
           <div>
             <h2>Recomp Coach</h2>
-            <p class="muted chat-sub">Describe what you ate and I'll estimate and log it.</p>
+            <p class="muted chat-sub">Ask me anything, or tell me what you ate and I'll log it.</p>
           </div>
-          <button class="btn ghost small" id="chatClear" type="button">New chat</button>
+          <div class="chat-actions">
+            <button class="btn ghost small" id="chatHistoryBtn" type="button" aria-expanded="false" aria-controls="chatHistory">History</button>
+            <button class="btn ghost small" id="chatNew" type="button">New chat</button>
+          </div>
         </div>
+        <div class="chat-history hidden" id="chatHistory" aria-label="Past conversations"></div>
         <div class="chat-log" id="chatLog" role="log" aria-live="polite" aria-label="Conversation"></div>
         <div class="chat-suggest" id="chatSuggest">
           <button type="button" class="pill">How am I doing today?</button>
+          <button type="button" class="pill">Plan a high-protein dinner</button>
           <button type="button" class="pill">Log: 2 eggs and toast for breakfast</button>
         </div>
         <form class="chat-form" id="chatForm">
           <button class="icon-btn chat-mic" id="chatMic" type="button" disabled title="Voice input coming soon" aria-label="Voice input (coming soon)">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
-          <textarea class="input chat-input" id="chatInput" rows="1" maxlength="2000" placeholder="What did you eat?" aria-label="Message Recomp Coach"></textarea>
+          <textarea class="input chat-input" id="chatInput" rows="1" maxlength="2000" placeholder="Ask a question or log a meal…" aria-label="Message Recomp Coach"></textarea>
           <button class="btn primary" id="chatSend" type="submit">Send</button>
         </form>
         <p class="hint">Enter to send · Shift+Enter for a new line · estimates are approximate</p>

@@ -1,7 +1,10 @@
-/* Recomp Coach chat panel. Talks to /.netlify/functions/chat with the Supabase access token. */
+/* Recomp Coach chat panel.
+ * - Sending a message goes through /.netlify/functions/chat (it stores both turns and reads memory itself).
+ * - Listing, resuming and deleting conversations use the signed-in Supabase client directly;
+ *   Row Level Security limits every one of those queries to the current user's own rows. */
 const ENDPOINT = "/.netlify/functions/chat";
-const STORE_KEY = "recomp-coach-chat-v1";
-const MAX_HISTORY = 20;
+const SHOW_MESSAGES = 200;
+const LIST_LIMIT = 30;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -21,14 +24,17 @@ function format(text) {
 }
 
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, "");
+const newUuid = () => (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+  const r = (Math.random() * 16) | 0; return (c === "x" ? r : (r & 3) | 8).toString(16);
+}));
 
-export function initChat({ getToken, onDataChanged }) {
-  const log = $("chatLog"), input = $("chatInput"), send = $("chatSend");
-  let messages = [];   // {role, content}
+export function initChat({ db, getToken, getUserId, onDataChanged }) {
+  const log = $("chatLog"), input = $("chatInput"), send = $("chatSend"), panel = $("chatHistory");
+  let conversationId = newUuid();   // a brand-new chat only exists in the database after its first message
+  let messages = [];                // {role, content}
   let busy = false;
 
-  try { messages = JSON.parse(sessionStorage.getItem(STORE_KEY) || "[]"); } catch { messages = []; }
-  const save = () => { try { sessionStorage.setItem(STORE_KEY, JSON.stringify(messages.slice(-60))); } catch { /* storage unavailable */ } };
+  const WELCOME = "Hi! Ask me anything about nutrition, meal planning, training or recovery, or just tell me what you ate and I'll estimate the macros and log it.";
 
   function bubble(role, content, extraClass = "") {
     const el = document.createElement("div");
@@ -40,24 +46,92 @@ export function initChat({ getToken, onDataChanged }) {
   }
   function renderAll() {
     log.innerHTML = "";
-    if (!messages.length) bubble("assistant", "Hi! Tell me what you ate and I'll estimate the macros, save it to your log, and keep you on track for protein.");
+    if (!messages.length) bubble("assistant", WELCOME);
     messages.forEach((m) => bubble(m.role, m.content));
     $("chatSuggest").classList.toggle("hidden", messages.length > 0);
   }
 
   function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; }
   function setBusy(v) { busy = v; send.disabled = v; input.disabled = v; if (!v) input.focus(); }
+  const notice = (text) => { const el = bubble("assistant", text, "error"); return el; };
 
+  /* ----- conversations ----- */
+  function newChat() {
+    conversationId = newUuid(); messages = [];
+    renderAll(); closeHistory();
+  }
+
+  async function openConversation(id) {
+    const { data, error } = await db.from("chat_messages").select("role,content")
+      .eq("conversation_id", id).order("id", { ascending: false }).limit(SHOW_MESSAGES);
+    if (error) { notice("Couldn't load that conversation. Please try again."); return; }
+    conversationId = id;
+    messages = (data || []).reverse();
+    renderAll(); closeHistory();
+  }
+
+  async function listConversations() {
+    const { data, error } = await db.from("chat_conversations").select("id,title,updated_at")
+      .order("updated_at", { ascending: false }).limit(LIST_LIMIT);
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function renderHistory() {
+    panel.innerHTML = '<p class="muted chat-hist-empty">Loading…</p>';
+    let rows;
+    try { rows = await listConversations(); } catch { panel.innerHTML = '<p class="muted chat-hist-empty">Couldn\'t load your conversations.</p>'; return; }
+    panel.innerHTML = "";
+    if (!rows.length) { panel.innerHTML = '<p class="muted chat-hist-empty">No saved conversations yet.</p>'; return; }
+    const list = document.createElement("ul"); list.className = "chat-hist-list";
+    for (const c of rows) {
+      const li = document.createElement("li");
+      li.className = c.id === conversationId ? "current" : "";
+      const open = document.createElement("button");
+      open.type = "button"; open.className = "chat-hist-open";
+      open.innerHTML = `<span class="chat-hist-title">${esc(c.title)}</span><span class="chat-hist-date">${esc(new Date(c.updated_at).toLocaleDateString(undefined, { month: "short", day: "numeric" }))}</span>`;
+      open.addEventListener("click", () => { if (!busy) openConversation(c.id); });
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "icon-btn chat-hist-del"; del.textContent = "✕";
+      del.setAttribute("aria-label", `Delete conversation: ${c.title}`);
+      del.addEventListener("click", async () => {
+        if (busy || !confirm("Delete this conversation? This can't be undone.")) return;
+        const { error } = await db.from("chat_conversations").delete().eq("id", c.id).eq("user_id", getUserId());
+        if (error) { notice("Couldn't delete that conversation."); return; }
+        if (c.id === conversationId) { conversationId = newUuid(); messages = []; renderAll(); }
+        renderHistory();
+      });
+      li.append(open, del); list.appendChild(li);
+    }
+    const clear = document.createElement("button");
+    clear.type = "button"; clear.className = "btn ghost small chat-hist-clear"; clear.textContent = "Clear all history";
+    clear.addEventListener("click", async () => {
+      if (busy || !confirm("Delete ALL your Recomp Coach conversations? This can't be undone. Your food log and profile are not affected.")) return;
+      const { error } = await db.from("chat_conversations").delete().eq("user_id", getUserId());
+      if (error) { notice("Couldn't clear your history."); return; }
+      conversationId = newUuid(); messages = []; renderAll(); renderHistory();
+    });
+    panel.append(list, clear);
+  }
+
+  function closeHistory() { panel.classList.add("hidden"); $("chatHistoryBtn").setAttribute("aria-expanded", "false"); }
+  function toggleHistory() {
+    const open = panel.classList.contains("hidden");
+    panel.classList.toggle("hidden", !open);
+    $("chatHistoryBtn").setAttribute("aria-expanded", String(open));
+    if (open) renderHistory();
+  }
+
+  /* ----- sending ----- */
   async function request(text, requestId) {
     const token = await getToken();
     if (!token) throw new Error("Please sign in again to use Recomp Coach.");
-    const history = messages.slice(0, -1).slice(-MAX_HISTORY);
     let res;
     try {
       res = await fetch(ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ message: text, request_id: requestId, history }),
+        body: JSON.stringify({ message: text, request_id: requestId, conversation_id: conversationId }),
       });
     } catch { throw new Error("Couldn't reach the server. Check your connection and retry."); }
     let data = null;
@@ -68,14 +142,15 @@ export function initChat({ getToken, onDataChanged }) {
 
   async function submit(text, requestId = newId()) {
     if (busy) return;
+    const convoAtSend = conversationId;
     setBusy(true);
     const typing = bubble("assistant", "", "typing");
     typing.innerHTML = '<span class="dots" aria-label="Coach is thinking"><i></i><i></i><i></i></span>';
     try {
       const data = await request(text, requestId);
       typing.remove();
+      if (convoAtSend !== conversationId) return;   // the user switched chats meanwhile; it is saved server-side
       messages.push({ role: "assistant", content: data.reply });
-      save();
       bubble("assistant", data.reply);
       if (data.mutated) onDataChanged?.();
     } catch (err) {
@@ -83,7 +158,7 @@ export function initChat({ getToken, onDataChanged }) {
       const el = bubble("assistant", err.message, "error");
       const retry = document.createElement("button");
       retry.type = "button"; retry.className = "btn small"; retry.textContent = "Retry";
-      // Same request id: if the first attempt actually completed, the server replays it instead of logging twice.
+      // Same request id: if the first attempt actually completed, the server replays it instead of repeating it.
       retry.addEventListener("click", () => { el.remove(); setBusy(false); submit(text, requestId); });
       el.appendChild(retry);
     } finally {
@@ -96,8 +171,8 @@ export function initChat({ getToken, onDataChanged }) {
     if (!text || busy) return;
     input.value = ""; autosize();
     messages.push({ role: "user", content: text });
-    save();
     $("chatSuggest").classList.add("hidden");
+    closeHistory();
     bubble("user", text);
     submit(text);
   }
@@ -111,7 +186,19 @@ export function initChat({ getToken, onDataChanged }) {
     const b = e.target.closest("button"); if (!b) return;
     input.value = b.textContent.replace(/^Log: /, ""); autosize(); post();
   });
-  $("chatClear").addEventListener("click", () => { if (busy) return; messages = []; save(); renderAll(); });
+  $("chatNew").addEventListener("click", () => { if (!busy) newChat(); });
+  $("chatHistoryBtn").addEventListener("click", toggleHistory);
 
   renderAll();
+
+  return {
+    /** Call after sign-in: resume the most recent conversation, if there is one. */
+    async start() {
+      try {
+        const [latest] = await db.from("chat_conversations").select("id").order("updated_at", { ascending: false }).limit(1)
+          .then(({ data, error }) => { if (error) throw error; return data || []; });
+        if (latest && !messages.length) await openConversation(latest.id);
+      } catch { /* start with a fresh chat; history can still be opened manually */ }
+    },
+  };
 }

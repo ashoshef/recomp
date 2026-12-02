@@ -5,6 +5,8 @@
 
 [functions]
   node_bundler = "esbuild"
+  # Vi's personality is read from disk at runtime, so it must be shipped with the function.
+  included_files = ["netlify/functions/vi-personality.md"]
 
 # The repo root is the publish directory, so keep non-site files from being served.
 [[redirects]]

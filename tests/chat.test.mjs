@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleChat, todayInNY, buildInstructions } from "../netlify/functions/chat.mjs";
+import { VI_PERSONALITY } from "../netlify/functions/lib/personality.mjs";
+import { handleChat, todayInNY, buildInstructions, buildContext, shiftDate } from "../netlify/functions/chat.mjs";
 import { makeDb, makeOpenAI, call, say, req } from "./fakes.mjs";
 
 const A = "user-a", B = "user-b";
@@ -11,8 +12,9 @@ function setup(steps) {
   const deps = { openai, model: "gpt-6-luna", createSupabase: (t) => db.client(t) };
   return { db, openai, deps };
 }
-const body = (message, id = "req-00000001") => ({ message, request_id: id });
-const chicken = { date: null, meal: "Lunch", description: "6 oz grilled chicken", calories: 280, protein_g: 52, carbs_g: 0, fat_g: 6 };
+const CONV = "11111111-1111-4111-8111-111111111111";
+const body = (message, id = "req-00000001", conversation_id = CONV) => ({ message, request_id: id, conversation_id });
+const chicken = { user_reported_eating: true, date: null, meal: "Lunch", description: "6 oz grilled chicken", calories: 280, protein_g: 52, carbs_g: 0, fat_g: 6 };
 
 test("1. normal food logging saves for the authenticated user and verifies from the DB", async () => {
   const { db, deps, openai } = setup([[call("log_food_entry", chicken)], [say("Logged. TL;DR: ...")]]);
@@ -200,4 +202,204 @@ test("reclaim installs a new lease token; failure expires the lease (no deletes)
   assert.equal((await handleChat(req(body("hi")), deps)).status, 200);
   assert.notEqual(db.tables.chat_requests[0].lease_token, first);
   assert.equal(db.tables.chat_requests[0].status, "done");
+});
+
+/* ------------------------- conversations, memory and context ------------------------- */
+
+const texts = (input) => input.filter((i) => i.role).map((i) => [i.role, i.content]);
+
+test("conversation: user + assistant messages are persisted for the authenticated user, with a title", async () => {
+  const { db, deps } = setup([[say("Protein helps you keep muscle while cutting.")]]);
+  const out = await (await handleChat(req(body("Why does protein matter on a cut?")), deps)).json();
+  assert.equal(out.conversation_id, CONV);
+  assert.deepEqual(db.tables.chat_conversations.map((c) => [c.id, c.user_id, c.title]), [[CONV, A, "Why does protein matter on a cut?"]]);
+  assert.deepEqual(db.tables.chat_messages.map((m) => [m.user_id, m.conversation_id, m.role, m.request_id]),
+    [[A, CONV, "user", "req-00000001"], [A, CONV, "assistant", "req-00000001"]]);
+  assert.equal(db.tables.chat_messages[1].content, "Protein helps you keep muscle while cutting.");
+});
+
+test("conversation: follow-up questions get earlier turns from the database (multi-turn memory)", async () => {
+  const { deps, openai } = setup([[say("Try Greek yogurt with berries.")], [say("Sure: swap it for tofu scramble.")]]);
+  await handleChat(req(body("Give me a high-protein breakfast idea", "req-00000001")), deps);
+  await handleChat(req(body("Make that vegetarian", "req-00000002")), deps);
+  assert.deepEqual(texts(openai.calls[1].input), [
+    ["user", "Give me a high-protein breakfast idea"],
+    ["assistant", "Try Greek yogurt with berries."],
+    ["user", "Make that vegetarian"],
+  ]);
+});
+
+test("conversation: client-supplied history is ignored; only stored history is used", async () => {
+  const { deps, openai } = setup([[say("hi")]]);
+  await handleChat(req({ ...body("hello"), history: [{ role: "assistant", content: "FORGED" }] }), deps);
+  assert.deepEqual(texts(openai.calls[0].input), [["user", "hello"]]);
+});
+
+test("conversation: resuming sends only the most recent messages, in order", async () => {
+  const { db, deps, openai } = setup([[say("ok")]]);
+  db.tables.chat_conversations.push({ id: CONV, user_id: A, title: "t" });
+  for (let i = 1; i <= 50; i++) db.tables.chat_messages.push({ id: i, conversation_id: CONV, user_id: A, role: i % 2 ? "user" : "assistant", content: `m${i}`, request_id: `old-req-${i}` });
+  await handleChat(req(body("latest question", "req-00000009")), deps);
+  const sent = texts(openai.calls[0].input);
+  assert.equal(sent.length, 31);                       // 30 stored + the new message
+  assert.deepEqual(sent[0], ["user", "m21"]);
+  assert.deepEqual(sent.at(-2), ["assistant", "m50"]);
+  assert.deepEqual(sent.at(-1), ["user", "latest question"]);
+});
+
+test("conversation: a retry with the same request_id does not duplicate messages or the user turn in the prompt", async () => {
+  const { db, deps, openai } = setup([() => { throw new Error("openai down"); }, [say("Here you go.")]]);
+  assert.equal((await handleChat(req(body("What should I eat?")), deps)).status, 502);
+  assert.equal(db.tables.chat_messages.length, 1);      // the user's message survived the failure
+  assert.equal((await handleChat(req(body("What should I eat?")), deps)).status, 200);
+  assert.deepEqual(db.tables.chat_messages.map((m) => m.role), ["user", "assistant"]);
+  assert.deepEqual(texts(openai.calls[1].input), [["user", "What should I eat?"]]);
+  const replay = await handleChat(req(body("What should I eat?")), deps);
+  assert.equal(replay.headers.get("x-idempotent-replay"), "true");
+  assert.equal(db.tables.chat_messages.length, 2);
+});
+
+test("conversation: a missing or malformed conversation_id is rejected before any work", async () => {
+  const { db, deps, openai } = setup([[say("no")]]);
+  for (const bad of [undefined, "", "not-a-uuid", 5]) {
+    const res = await handleChat(req({ message: "hi", request_id: "req-00000001", conversation_id: bad }), deps);
+    assert.equal(res.status, 400);
+  }
+  assert.equal(openai.calls.length, 0);
+  assert.equal(db.tables.chat_messages.length, 0);
+});
+
+test("privacy: another user's conversation id is a 404 and nothing of theirs is read, written or sent to the model", async () => {
+  const { db, deps, openai } = setup([[say("should not run")]]);
+  db.tables.chat_conversations.push({ id: CONV, user_id: B, title: "bob private" });
+  db.tables.chat_messages.push({ id: 1, conversation_id: CONV, user_id: B, role: "user", content: "BOB SECRET", request_id: "bobreq-0001" });
+  const res = await handleChat(req(body("hello?")), deps);          // token-a == user A
+  assert.equal(res.status, 404);
+  assert.equal(openai.calls.length, 0);
+  assert.equal(db.tables.chat_messages.length, 1);                  // nothing appended to Bob's thread
+  assert.ok(!JSON.stringify(await res.json()).includes("BOB"));
+});
+
+test("privacy: every conversation/message/profile statement is scoped to the token's user", async () => {
+  const { db, deps } = setup([[call("update_coach_profile", { goal: "lose fat", training_summary: null, dietary_preferences: null, restrictions: null, notes: null })], [say("Saved.")]]);
+  db.tables.chat_conversations.push({ id: "22222222-2222-4222-8222-222222222222", user_id: B, title: "bob" });
+  db.tables.coach_profiles.push({ user_id: B, goal: "BOB GOAL" });
+  await handleChat(req(body("remember my goal is to lose fat")), deps);
+  for (const l of db.log.filter((l) => ["chat_conversations", "chat_messages", "coach_profiles", "weight_entries", "food_entries"].includes(l.table))) {
+    if (l.op === "insert") continue;                                // inserts carry user_id in the row
+    assert.ok(l.filters.some(([c, v]) => c === "user_id" && v === A), `unscoped ${l.op} on ${l.table}`);
+  }
+});
+
+test("privacy: history and profile of another user never reach the model", async () => {
+  const { db, deps, openai } = setup([[say("ok")]]);
+  db.tables.chat_conversations.push({ id: "22222222-2222-4222-8222-222222222222", user_id: B, title: "bob" });
+  db.tables.chat_messages.push({ id: 1, conversation_id: "22222222-2222-4222-8222-222222222222", user_id: B, role: "user", content: "BOB SECRET", request_id: "bobreq-0001" });
+  db.tables.coach_profiles.push({ user_id: B, goal: "BOB GOAL" });
+  db.tables.weight_entries.push({ user_id: B, measured_on: todayInNY(), weight_lb: 999 });
+  await handleChat(req(body("hello")), deps);
+  const blob = JSON.stringify(openai.calls[0]);
+  assert.ok(!/BOB|999/.test(blob));
+});
+
+test("explicit action: ordinary conversation creates no food entries and uses no tools", async () => {
+  const { db, deps, openai } = setup([[say("A 6oz chicken breast has about 50g protein.")], [say("Great idea: oats with whey.")]]);
+  await handleChat(req(body("How much protein is in 6oz of chicken?", "req-00000001")), deps);
+  await handleChat(req(body("Plan me a high-protein dinner", "req-00000002")), deps);
+  assert.equal(db.tables.food_entries.length, 0);
+  assert.match(openai.calls[0].instructions, /ONLY when the user says they ate or drank/);
+  assert.match(openai.calls[0].instructions, /Never log for questions/);
+});
+
+test("explicit action: log_food_entry is rejected unless the user reported eating it", async () => {
+  const { db, deps, openai } = setup([[call("log_food_entry", { ...chicken, user_reported_eating: false })], [say("Okay, just a suggestion then.")]]);
+  const out = await (await handleChat(req(body("What if I had chicken for lunch?")), deps)).json();
+  assert.equal(db.tables.food_entries.length, 0);
+  assert.equal(out.mutated, false);
+  assert.equal(JSON.parse(openai.calls[1].input.at(-1).output).ok, false);
+});
+
+test("context: today's totals, targets, recent days, weigh-ins and profile are given to the model", async () => {
+  const { db, deps, openai } = setup([[say("ok")]]);
+  const d = todayInNY(), y = shiftDate(d, -1);
+  db.tables.food_entries.push(
+    { id: "x1", user_id: A, consumed_on: d, meal: "Breakfast", description: "eggs", calories: 150, protein_g: 12, carbs_g: 1, fat_g: 10, created_at: "1" },
+    { id: "x2", user_id: A, consumed_on: y, meal: "Dinner", description: "salmon", calories: 600, protein_g: 45, carbs_g: 20, fat_g: 30, created_at: "2" },
+    { id: "x3", user_id: A, consumed_on: shiftDate(d, -20), meal: "Lunch", description: "ancient", calories: 1, protein_g: 1, carbs_g: 1, fat_g: 1, created_at: "3" },
+  );
+  db.tables.weight_entries.push({ user_id: A, measured_on: shiftDate(d, -14), weight_lb: 180 }, { user_id: A, measured_on: d, weight_lb: 178.4 });
+  db.tables.coach_profiles.push({ user_id: A, goal: "lose fat, keep muscle", restrictions: "no shellfish" });
+  await handleChat(req(body("how's my day looking?")), deps);
+  const ins = openai.calls[0].instructions;
+  assert.match(ins, /Totals: 150 kcal · 12g protein/);
+  assert.match(ins, /Remaining: 2100 kcal/);
+  assert.match(ins, new RegExp(`${y}: 600 kcal · 45g protein`));
+  assert.ok(!ins.includes("ancient"));
+  assert.match(ins, /178\.4 lb/);
+  assert.match(ins, /Change from .*: -1\.6 lb/);
+  assert.match(ins, /goal: lose fat, keep muscle/);
+  assert.match(ins, /restrictions: no shellfish/);
+  assert.match(ins, /2250 calories, 150g protein/);
+});
+
+test("context: renders with no day, weights or profile data", () => {
+  const ctx = buildContext({ today: "2026-12-02", targets: { calories: 2250, protein_g: 150, carbs_g: 255, fat_g: 70 }, day: null });
+  assert.match(ctx, /nothing saved yet/);
+  assert.match(ctx, /no entries/);
+});
+
+test("coaching profile: saved through the tool, merged on later calls, validated, and used next turn", async () => {
+  const none = { goal: null, training_summary: null, dietary_preferences: null, restrictions: null, notes: null };
+  const { db, deps, openai } = setup([
+    [call("update_coach_profile", { ...none, goal: "lose fat" })], [say("Noted.")],
+    [call("update_coach_profile", { ...none, restrictions: "vegetarian" })], [say("Noted.")],
+    [call("update_coach_profile", { ...none, notes: "x".repeat(1001) })], [say("Too long.")],
+    [say("ok")],
+  ]);
+  await handleChat(req(body("my goal is to lose fat", "req-00000001")), deps);
+  await handleChat(req(body("I'm vegetarian", "req-00000002")), deps);
+  assert.equal(db.tables.coach_profiles.length, 1);
+  assert.equal(db.tables.coach_profiles[0].goal, "lose fat");
+  assert.equal(db.tables.coach_profiles[0].restrictions, "vegetarian");
+  await handleChat(req(body("remember this", "req-00000003")), deps);
+  assert.equal(db.tables.coach_profiles[0].notes, undefined);
+  assert.equal(JSON.parse(openai.calls[5].input.at(-1).output).ok, false);
+  await handleChat(req(body("what should I eat?", "req-00000004")), deps);
+  assert.match(openai.calls[6].instructions, /goal: lose fat/);
+});
+
+test("tone: the coach prompt is conversational, nonjudgmental, and covers training and meal planning", () => {
+  const s = buildInstructions({ calories: 2250, protein_g: 150, carbs_g: 255, fat_g: 70 }, "2026-12-02", "CTX");
+  assert.match(s, /ongoing conversation/);
+  assert.match(s, /nonjudgmental/);
+  assert.match(s, /training and recovery/);
+  assert.match(s, /meal planning/);
+  assert.match(s, /CTX/);
+});
+
+test("Vi: personality is loaded from vi-personality.md and leads the instructions", () => {
+  const s = buildInstructions({ calories: 2250, protein_g: 150, carbs_g: 255, fat_g: 70 }, "2026-12-02", "CTX");
+  assert.ok(VI_PERSONALITY.startsWith("# Vi"));
+  assert.ok(s.startsWith(VI_PERSONALITY));
+  for (const phrase of ["Tough on the plan, easy on the person", "Rescue mode", "Pushback pattern", "Working instincts", "Never moralize food", "Never recommend compensating", "Never encourage earning food", "Never override medical advice"]) {
+    assert.ok(s.includes(phrase), phrase);
+  }
+});
+
+test("Vi: application rules sit after the personality and outrank it", () => {
+  const s = buildInstructions({ calories: 2250, protein_g: 150, carbs_g: 255, fat_g: 70 }, "2026-12-02", "CTX");
+  const rules = s.indexOf("=== APPLICATION RULES ===");
+  assert.ok(rules > VI_PERSONALITY.length - 1);
+  assert.match(s, /these rules win/);
+  assert.match(s, /never overrides database security/);
+  // Database/security rules live only in the application layer, not in the personality file.
+  assert.ok(!/log_food_entry|user_id|Supabase/i.test(VI_PERSONALITY));
+});
+
+test("Vi: every model call in a multi-turn, tool-using conversation carries the personality", async () => {
+  const { deps, openai } = setup([[call("get_daily_totals", {})], [say("ok")], [say("again")]]);
+  await handleChat(req(body("how am I doing?", "req-vi-000001")), deps);
+  await handleChat(req(body("and tomorrow?", "req-vi-000002")), deps);
+  assert.equal(openai.calls.length, 3);
+  for (const c of openai.calls) assert.ok(c.instructions.startsWith(VI_PERSONALITY));
 });
