@@ -1,0 +1,21 @@
+{
+  "name": "recomp-netlify-site",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ashoshef/recomp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ashoshef/recomp/issues"
+  },
+  "homepage": "https://github.com/ashoshef/recomp#readme",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "openai": "7.68.0"
+  }
+}

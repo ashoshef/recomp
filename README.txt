@@ -2,13 +2,17 @@ RECOMP FOOD LOG — NETLIFY DEPLOY
 
 This is a static web app that uses your Supabase project for authentication and data storage.
 
-DEPLOY
-1. Sign into your Netlify account.
-2. Open https://app.netlify.com/drop (or choose Add new project > Deploy manually in your team).
-3. Upload this folder, Recomp_Netlify_Site, or the ZIP containing it.
-   The site is three static files: index.html, styles.css, app.js (no build step).
-4. Open the generated *.netlify.app URL.
-5. Create an account in the app. Verify your email if Supabase asks for it, then sign in.
+DEPLOY (Git-connected or Netlify CLI; drag-and-drop does NOT deploy functions)
+1. Apply supabase/migrations/20261202000000_recomp_coach.sql in the Supabase SQL editor.
+2. Push this repo and connect it in Netlify (Add new project > Import from Git), or run
+   `npm i -g netlify-cli && netlify login && netlify deploy --prod`.
+   netlify.toml publishes the repo root and bundles netlify/functions/chat.mjs (npm install runs automatically).
+3. Netlify > Site configuration > Environment variables: set OPENAI_API_KEY (mark as secret).
+   Optional: OPENAI_MODEL (default gpt-6-luna), SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY.
+4. Open the site, sign in, and use the Coach tab.
+
+LOCAL DEV: copy .env.example to .env, then `netlify dev`.
+TESTS: `npm test` (mocked OpenAI/Supabase). Live isolation check: `node scripts/rls-check.mjs` (see header for env vars).
 
 FEATURES
 - Email/password authentication via Supabase Auth
@@ -18,6 +22,7 @@ FEATURES
 - 30-day history with 14-day calorie/protein charts and summary stats, CSV export
 - Daily weigh-ins (weight_entries table) with 7-day average and 30-day weight trend chart
 - Editable daily targets (calories, protein, carbs, fat, body weight) saved to recomp_settings
+- Recomp Coach: AI chat that logs/corrects food via Netlify Function (OpenAI Responses API)
 - Responsive layout for phone/desktop, automatic light/dark theme
 - Data persists in Supabase and syncs across devices
 

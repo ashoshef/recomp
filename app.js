@@ -1,4 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
+import { initChat } from "./chat.js";
 
 /* ------------------------------------------------------------------
  * Supabase client
@@ -26,7 +27,7 @@ const state = {
   weightError: null,
   selectedDate: localDate(),
   signupMode: false,
-  tab: "today",
+  tab: "coach",
 };
 
 /* ------------------------------------------------------------------
@@ -421,6 +422,7 @@ function switchTab(tab) {
   $("todayView").classList.toggle("hidden", tab !== "today");
   $("historyView").classList.toggle("hidden", tab !== "history");
   $("targetsView").classList.toggle("hidden", tab !== "targets");
+  $("coachView").classList.toggle("hidden", tab !== "coach");
   $("datebar").classList.toggle("hidden", tab !== "today");
   window.scrollTo({ top: 0 });
 }
@@ -713,6 +715,12 @@ $("targetsForm").addEventListener("submit", async (e) => {
 db.auth.onAuthStateChange((event) => {
   // Session expired or signed out in another tab.
   if (event === "SIGNED_OUT" && state.user) location.reload();
+});
+
+initChat({
+  getToken: async () => (await db.auth.getSession()).data.session?.access_token || null,
+  // The coach changed data server-side: reload from Supabase so the dashboard shows verified rows.
+  onDataChanged: () => refresh().catch((err) => toast(err.message, true)),
 });
 
 async function init() {
