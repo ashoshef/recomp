@@ -4,10 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f4f5f1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#101412" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbf5ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141a15" media="(prefers-color-scheme: dark)">
 <title>Recomp — Daily Nutrition</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233f8f68'/%3E%3Cpath d='M10 22V10h7a4 4 0 0 1 0 8h-7m7 0 5 4' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='16' fill='%23e0573f'/%3E%3Cpath d='M10 22V10h7a4 4 0 0 1 0 8h-7m7 0 5 4' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=DM+Sans:wght@400..700&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -32,6 +35,10 @@
       </form>
       <div class="auth-switch"><span id="switchPrompt">New here?</span> <button id="switchAuth" class="link" type="button">Create an account</button></div>
       <div id="authStatus" class="status hidden" role="status" aria-live="polite"></div>
+      <div class="demo-cta">
+        <span>Just looking?</span>
+        <button id="demoBtn" class="btn small" type="button">Try the demo</button>
+      </div>
     </div>
     <p class="footnote">Private to your account · synced across devices</p>
   </div>
@@ -39,6 +46,10 @@
 
 <!-- ============ APP ============ -->
 <div id="app" class="hidden">
+  <div id="demoBanner" class="demo-banner hidden" role="status">
+    <span><b>Demo mode</b> · sample data, nothing is saved. Refresh to reset.</span>
+    <button id="exitDemo" class="link" type="button">Exit demo</button>
+  </div>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand"><span class="brand-mark" aria-hidden="true">R</span><span class="brand-text">Recomp</span></div>
@@ -94,7 +105,7 @@
               </div>
             </div>
             <div class="hero-body">
-              <div class="eyebrow">Calories consumed</div>
+              <div class="eyebrow">Fueled so far today</div>
               <div class="big"><span id="calNow">0</span><span class="goal"> / <span id="calGoal">2,250</span> kcal</span></div>
               <div class="remaining" id="calLeft"></div>
               <div class="macro-split" id="macroSplit" aria-hidden="true"></div>
@@ -139,7 +150,7 @@
           </div>
 
           <div class="card add-card">
-            <div class="card-title"><h2>Add an entry</h2></div>
+            <div class="card-title"><h2>What did you eat?</h2></div>
             <form id="entryForm" class="entry-form">
               <label class="field">
                 <span>Food / description</span>
@@ -225,7 +236,7 @@
         <div class="chat-head">
           <div>
             <h2>Recomp Coach</h2>
-            <p class="muted chat-sub">Ask me anything, or tell me what you ate and I'll log it.</p>
+            <p class="muted chat-sub">Ask me anything, or just tell me what you ate and I'll log it for you.</p>
           </div>
           <div class="chat-actions">
             <button class="btn ghost small" id="chatHistoryBtn" type="button" aria-expanded="false" aria-controls="chatHistory">History</button>
@@ -243,7 +254,7 @@
           <button class="icon-btn chat-mic" id="chatMic" type="button" disabled title="Voice input coming soon" aria-label="Voice input (coming soon)">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
-          <textarea class="input chat-input" id="chatInput" rows="1" maxlength="2000" placeholder="Talk to coach…" aria-label="Message Recomp Coach"></textarea>
+          <textarea class="input chat-input" id="chatInput" rows="1" maxlength="2000" placeholder="Ask coach anything…" aria-label="Message Recomp Coach"></textarea>
           <button class="btn primary" id="chatSend" type="submit">Send</button>
         </form>
         <p class="hint">Enter to send · Shift+Enter for a new line · estimates are approximate</p>
@@ -268,7 +279,7 @@
       </div>
     </section>
 
-    <p class="footnote">Personal nutrition tracker · estimates are approximate · securely synced with Supabase</p>
+    <p class="footnote">Real food. Real results. · Estimates are approximate · Securely synced with Supabase</p>
   </main>
 </div>
 

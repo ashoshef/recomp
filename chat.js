@@ -28,7 +28,7 @@ const newUuid = () => (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-
   const r = (Math.random() * 16) | 0; return (c === "x" ? r : (r & 3) | 8).toString(16);
 }));
 
-export function initChat({ db, getToken, getUserId, onDataChanged }) {
+export function initChat({ db, getToken, getUserId, onDataChanged, demoReply }) {
   const log = $("chatLog"), input = $("chatInput"), send = $("chatSend"), panel = $("chatHistory");
   let conversationId = newUuid();   // a brand-new chat only exists in the database after its first message
   let messages = [];                // {role, content}
@@ -124,6 +124,7 @@ export function initChat({ db, getToken, getUserId, onDataChanged }) {
 
   /* ----- sending ----- */
   async function request(text, requestId) {
+    if (demoReply?.()) return demoReply()(text);   // demo mode: scripted, no server
     const token = await getToken();
     if (!token) throw new Error("Please sign in again to use Recomp Coach.");
     let res;

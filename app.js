@@ -1,5 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
 import { initChat } from "./chat.js";
+import { createDemoBackend, demoCoachReply, DEMO_USER } from "./demo.js";
 
 /* ------------------------------------------------------------------
  * Supabase client
@@ -9,7 +10,10 @@ import { initChat } from "./chat.js";
  * ------------------------------------------------------------------ */
 const SUPABASE_URL = "https://bqfivshbxtirmgrvphlz.supabase.co";
 const SUPABASE_KEY = "sb_publishable_agv0XcUYpLxnrzQDRmmA6w_FqUizAnY";
-const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+const realDb = createClient(SUPABASE_URL, SUPABASE_KEY);
+// Every data call goes through `db`; demo mode swaps the backend for an in-memory one.
+let backend = realDb;
+const db = { from: (table) => backend.from(table), get auth() { return backend.auth; } };
 
 /* ------------------------------------------------------------------
  * Constants & state
@@ -27,6 +31,7 @@ const state = {
   weightError: null,
   selectedDate: localDate(),
   signupMode: false,
+  demo: false,
   tab: "coach",
 };
 
@@ -113,7 +118,12 @@ $("authForm").addEventListener("submit", async (e) => {
   });
 });
 
-$("signOut").addEventListener("click", async () => { await db.auth.signOut(); location.reload(); });
+$("signOut").addEventListener("click", async () => {
+  if (state.demo) { location.href = location.pathname; return; }   // leave demo mode
+  await db.auth.signOut(); location.reload();
+});
+$("demoBtn").addEventListener("click", () => startDemo());
+$("exitDemo").addEventListener("click", () => { location.href = location.pathname; });
 $("copyAccount").addEventListener("click", async () => {
   $("accountMenu").open = false;
   try { await navigator.clipboard.writeText(state.user.id); toast("Account ID copied"); }
@@ -155,6 +165,15 @@ async function refresh() {
   } finally {
     document.body.classList.remove("loading");
   }
+}
+
+async function startDemo() {
+  backend = createDemoBackend();
+  state.demo = true;
+  state.user = { ...DEMO_USER };
+  $("demoBanner").classList.remove("hidden");
+  $("signOut").textContent = "Exit demo";
+  await startApp();
 }
 
 async function startApp() {
@@ -721,12 +740,14 @@ db.auth.onAuthStateChange((event) => {
 const chat = initChat({
   db,
   getUserId: () => state.user?.id,
+  demoReply: () => (state.demo ? (text) => demoCoachReply(backend, text) : null),
   getToken: async () => (await db.auth.getSession()).data.session?.access_token || null,
   // The coach changed data server-side: reload from Supabase so the dashboard shows verified rows.
   onDataChanged: () => refresh().catch((err) => toast(err.message, true)),
 });
 
 async function init() {
+  if (new URLSearchParams(location.search).has("demo")) return startDemo();   // portfolio link: /?demo
   const { data: { session }, error } = await db.auth.getSession();
   if (error) throw error;
   if (session) { state.user = session.user; await startApp(); }
