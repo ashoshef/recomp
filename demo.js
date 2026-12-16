@@ -2,7 +2,7 @@
  * Nothing here touches the network or the real database. Data is seeded relative to
  * today, lives in memory only, and resets on refresh. */
 
-export const DEMO_USER = { id: "demo-user", email: "demo@recomp.app" };
+export const DEMO_USER = { id: "demo-user", email: "demo@wellfed.app" };
 
 /* ---------- seed data ---------- */
 function localDate(d) {

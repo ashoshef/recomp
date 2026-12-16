@@ -6,8 +6,9 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbf5ea" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141a15" media="(prefers-color-scheme: dark)">
-<title>Recomp — Daily Nutrition</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='16' fill='%23e0573f'/%3E%3Cpath d='M10 22V10h7a4 4 0 0 1 0 8h-7m7 0 5 4' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>Wellfed — Daily Nutrition</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=DM+Sans:wght@400..700&display=swap">
@@ -18,7 +19,7 @@
 <!-- ============ AUTH ============ -->
 <section id="auth" class="auth hidden" aria-labelledby="authTitle">
   <div class="auth-inner">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">R</span>Recomp</div>
+    <div class="brand"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#e0573f"/><path d="M13 33H51A19 19 0 0 1 13 33Z" fill="#fff8ec"/><path d="M32 31C31 22 25 17 17 17 17 25 23 31 32 31Z" fill="#f6c453" class="leaf l1"/><path d="M32 31C33 20 39 14 48 14 48 23 41 30 32 31Z" fill="#21513d" class="leaf l2"/></svg><span class="brand-text">wellfed</span></div>
     <div class="card auth-card">
       <h1 id="authTitle">Welcome back.</h1>
       <p id="authSubtitle" class="muted">Sign in to access your private, synced food log.</p>
@@ -52,7 +53,7 @@
   </div>
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">R</span><span class="brand-text">Recomp</span></div>
+      <div class="brand"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#e0573f"/><path d="M13 33H51A19 19 0 0 1 13 33Z" fill="#fff8ec"/><path d="M32 31C31 22 25 17 17 17 17 25 23 31 32 31Z" fill="#f6c453" class="leaf l1"/><path d="M32 31C33 20 39 14 48 14 48 23 41 30 32 31Z" fill="#21513d" class="leaf l2"/></svg><span class="brand-text">wellfed</span></div>
 
       <nav class="tabs" role="tablist" aria-label="Sections">
         <button class="tab active" role="tab" aria-selected="true" data-tab="coach">Coach</button>
@@ -231,11 +232,11 @@
     </section>
 
     <!-- ---------- COACH ---------- -->
-    <section id="coachView" class="view" aria-label="Recomp Coach">
+    <section id="coachView" class="view" aria-label="Wellfed Coach">
       <div class="card chat">
         <div class="chat-head">
           <div>
-            <h2>Recomp Coach</h2>
+            <h2>Wellfed Coach</h2>
             <p class="muted chat-sub">Ask me anything, or just tell me what you ate and I'll log it for you.</p>
           </div>
           <div class="chat-actions">
@@ -254,7 +255,7 @@
           <button class="icon-btn chat-mic" id="chatMic" type="button" disabled title="Voice input coming soon" aria-label="Voice input (coming soon)">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
-          <textarea class="input chat-input" id="chatInput" rows="1" maxlength="2000" placeholder="Ask coach anything…" aria-label="Message Recomp Coach"></textarea>
+          <textarea class="input chat-input" id="chatInput" rows="1" maxlength="2000" placeholder="Ask coach anything…" aria-label="Message Wellfed Coach"></textarea>
           <button class="btn primary" id="chatSend" type="submit">Send</button>
         </form>
         <p class="hint">Enter to send · Shift+Enter for a new line · estimates are approximate</p>
@@ -279,7 +280,7 @@
       </div>
     </section>
 
-    <p class="footnote">Real food. Real results. · Estimates are approximate · Securely synced with Supabase</p>
+    <p class="footnote">Wellfed · Real food, real results · Estimates are approximate · Securely synced with Supabase</p>
   </main>
 </div>
 

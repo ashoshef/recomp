@@ -502,7 +502,7 @@ export async function handleChat(req, deps) {
 
   const auth = req.headers.get("authorization") || "";
   const m = /^Bearer\s+(\S+)$/i.exec(auth);
-  if (!m) return json(401, { error: "Please sign in to use Recomp Coach." });
+  if (!m) return json(401, { error: "Please sign in to use Wellfed Coach." });
   const token = m[1];
 
   let db;
@@ -590,7 +590,7 @@ export async function handleChat(req, deps) {
     if (err instanceof UserError) return json(err.status, { error: err.message });
     // OpenAI uses HTTP 429 for BOTH temporary rate limits and an exhausted quota/billing; tell them apart.
     if (err?.status === 429 && err?.code === "insufficient_quota") {
-      return json(503, { error: "The OpenAI account behind Recomp Coach is out of credit or has no billing set up. Check the OpenAI billing page." });
+      return json(503, { error: "The OpenAI account behind Wellfed Coach is out of credit or has no billing set up. Check the OpenAI billing page." });
     }
     if (err?.status === 429) return json(429, { error: "The assistant is rate-limited right now. Please try again in a moment." });
     if (err?.status === 404 || err?.code === "model_not_found") {
@@ -605,7 +605,7 @@ export async function handleChat(req, deps) {
 
 export default async (req) => {
   const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return json(500, { error: "Recomp Coach is not configured yet (missing OPENAI_API_KEY)." });
+  if (!apiKey) return json(500, { error: "Wellfed Coach is not configured yet (missing OPENAI_API_KEY)." });
   const url = process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY || DEFAULT_SUPABASE_KEY;
   return handleChat(req, {

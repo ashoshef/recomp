@@ -1,4 +1,4 @@
-RECOMP FOOD LOG — NETLIFY DEPLOY
+WELLFED FOOD LOG — NETLIFY DEPLOY
 
 This is a static web app that uses your Supabase project for authentication and data storage.
 
@@ -24,7 +24,7 @@ FEATURES
 - 30-day history with 14-day calorie/protein charts and summary stats, CSV export
 - Daily weigh-ins (weight_entries table) with 7-day average and 30-day weight trend chart
 - Editable daily targets (calories, protein, carbs, fat, body weight) saved to recomp_settings
-- Recomp Coach: conversational AI coach (OpenAI Responses API via a Netlify Function)
+- Wellfed Coach: conversational AI coach (OpenAI Responses API via a Netlify Function)
   * Multi-turn: nutrition, meal planning, training/recovery, recomp strategy
   * Conversations and messages persist in Supabase (chat_conversations, chat_messages), resume from the
     History button, and can be deleted one at a time or all at once; RLS limits every row to its owner

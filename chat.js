@@ -1,4 +1,4 @@
-/* Recomp Coach chat panel.
+/* Wellfed Coach chat panel.
  * - Sending a message goes through /.netlify/functions/chat (it stores both turns and reads memory itself).
  * - Listing, resuming and deleting conversations use the signed-in Supabase client directly;
  *   Row Level Security limits every one of those queries to the current user's own rows. */
@@ -34,7 +34,9 @@ export function initChat({ db, getToken, getUserId, onDataChanged, demoReply }) 
   let messages = [];                // {role, content}
   let busy = false;
 
-  const WELCOME = "Hi! Ask me anything about nutrition, meal planning, training or recovery, or just tell me what you ate and I'll estimate the macros and log it.";
+  const hr = new Date().getHours();
+  const hello = hr < 5 ? "Burning the midnight oil?" : hr < 12 ? "Good morning!" : hr < 18 ? "Good afternoon!" : "Good evening!";
+  const WELCOME = hello + " Ask me anything about nutrition, meal planning, training or recovery, or just tell me what you ate and I'll estimate the macros and log it.";
 
   function bubble(role, content, extraClass = "") {
     const el = document.createElement("div");
@@ -106,7 +108,7 @@ export function initChat({ db, getToken, getUserId, onDataChanged, demoReply }) 
     const clear = document.createElement("button");
     clear.type = "button"; clear.className = "btn ghost small chat-hist-clear"; clear.textContent = "Clear all history";
     clear.addEventListener("click", async () => {
-      if (busy || !confirm("Delete ALL your Recomp Coach conversations? This can't be undone. Your food log and profile are not affected.")) return;
+      if (busy || !confirm("Delete ALL your Wellfed Coach conversations? This can't be undone. Your food log and profile are not affected.")) return;
       const { error } = await db.from("chat_conversations").delete().eq("user_id", getUserId());
       if (error) { notice("Couldn't clear your history."); return; }
       conversationId = newUuid(); messages = []; renderAll(); renderHistory();
@@ -126,7 +128,7 @@ export function initChat({ db, getToken, getUserId, onDataChanged, demoReply }) 
   async function request(text, requestId) {
     if (demoReply?.()) return demoReply()(text);   // demo mode: scripted, no server
     const token = await getToken();
-    if (!token) throw new Error("Please sign in again to use Recomp Coach.");
+    if (!token) throw new Error("Please sign in again to use Wellfed Coach.");
     let res;
     try {
       res = await fetch(ENDPOINT, {

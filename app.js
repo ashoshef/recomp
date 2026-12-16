@@ -1,6 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
 import { initChat } from "./chat.js";
 import { createDemoBackend, demoCoachReply, DEMO_USER } from "./demo.js";
+import { leafBurst, replay, pick, SAVED } from "./whimsy.js";
 
 /* ------------------------------------------------------------------
  * Supabase client
@@ -32,6 +33,9 @@ const state = {
   selectedDate: localDate(),
   signupMode: false,
   demo: false,
+  loaded: false,          // false until the first data load finishes
+  fresh: new Set(),       // entry ids that just appeared (for the slide-in)
+  metSeen: {},            // date -> was the protein target met on the last render
   tab: "coach",
 };
 
@@ -156,7 +160,10 @@ async function refresh() {
         .order("measured_on"),
     ]);
     if (food.error) throw food.error;
+    const known = new Set(state.entries.map((e) => String(e.id)));
     state.entries = food.data || [];
+    state.fresh = state.loaded ? new Set(state.entries.filter((e) => !known.has(String(e.id))).map((e) => String(e.id))) : new Set();
+    state.loaded = true;
     // A weight problem should never take down the food log.
     state.weights = weights.error ? [] : (weights.data || []);
     state.weightError = weights.error ? weights.error.message : null;
@@ -200,8 +207,23 @@ async function deleteEntry(id) {
   const { error } = await db.from("food_entries").delete().eq("id", id).eq("user_id", state.user.id);
   if (error) return toast(error.message, true);
   await refresh();
-  toast("Entry deleted");
+  toast("Poof. Gone.");
 }
+
+function celebrate() {
+  const card = $("pBar").closest(".macro");
+  const onToday = !$("todayView").classList.contains("hidden");
+  // On the Today tab the protein card cheers; from the Coach tab the logo does.
+  const origin = onToday ? card : document.querySelector(".topbar .brand-mark");
+  requestAnimationFrame(() => { leafBurst(origin, { count: 18 }); if (onToday) replay(card, "celebrate"); });
+  setTimeout(() => toast("Protein target hit. Look at you 🌱"), 1900);   // after the "saved" toast has gone
+}
+document.addEventListener("click", (e) => {
+  const mark = e.target.closest(".brand-mark");
+  if (!mark) return;
+  replay(mark, "boing");
+  leafBurst(mark, { count: 10 });
+});
 
 /* ------------------------------------------------------------------
  * Rendering
@@ -213,6 +235,7 @@ function render() {
   renderWeightCard();
   renderHistory();
   renderWeightChart();
+  state.fresh = new Set();   // the slide-in only plays once
 }
 
 function renderDatebar() {
@@ -232,7 +255,7 @@ function setMacro(prefix, value, goal, name) {
   const met = value >= goal && goal > 0;
   card.classList.toggle("met", met);
   $(prefix + "Left").textContent = met
-    ? (name === "protein" ? "Target met ✓" : `${fmt(value - goal)} g over target`)
+    ? (name === "protein" ? "Target met ✓ nailed it" : `${fmt(value - goal)} g over target`)
     : `${Math.max(0, left)} g ${name} remaining`;
 }
 
@@ -245,7 +268,10 @@ function renderSummary() {
   $("calGoal").textContent = kcal(st.calorie_target);
   $("calPercent").textContent = Math.round(calPct) + "%";
   $("calRing").setAttribute("stroke-dasharray", `${Math.min(100, calPct)} 100`);
-  $("calLeft").textContent = over ? `${kcal(s.cal - st.calorie_target)} kcal above target` : `${kcal(st.calorie_target - s.cal)} kcal remaining`;
+  $("calLeft").textContent = over
+    ? `${kcal(s.cal - st.calorie_target)} kcal over. Tomorrow's a fresh bowl.`
+    : s.cal === 0 ? `${kcal(st.calorie_target)} kcal ready and waiting`
+    : `${kcal(st.calorie_target - s.cal)} kcal left in the bowl`;
   document.querySelector(".hero").classList.toggle("over", over);
 
   // Calorie split by macro (4/4/9 kcal per gram)
@@ -257,6 +283,10 @@ function renderSummary() {
     : "";
 
   setMacro("p", s.p, st.protein_target_g, "protein");
+  const proteinMet = s.p >= st.protein_target_g && st.protein_target_g > 0;
+  const wasMet = state.metSeen[state.selectedDate];
+  state.metSeen[state.selectedDate] = proteinMet;
+  if (wasMet === false && proteinMet) celebrate();   // only on the not-met -> met transition
   setMacro("c", s.c, st.carbs_target_g, "carbs");
   setMacro("f", s.f, st.fat_target_g, "fat");
 
@@ -296,7 +326,7 @@ function renderLog() {
   const other = items.filter((x) => !MEALS.includes(x.meal));
   if (other.length) html += mealBlock("Other", other);
 
-  $("meals").innerHTML = html || `<div class="empty">No entries ${state.selectedDate === today() ? "yet today" : "for this day"}. Add your first food to get started.</div>`;
+  $("meals").innerHTML = html || `<div class="empty"><svg class="empty-bowl" viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><path d="M10 34H54A22 22 0 0 1 10 34Z" style="fill:var(--surface-2);stroke:var(--line)" stroke-width="2"/><path class="leaf-bob" d="M32 33C31 25 26 20 19 20 19 27 24 33 32 33Z" fill="#f6c453"/></svg><p>${state.selectedDate === today() ? "Nothing in the bowl yet. What are we eating?" : "Nothing logged this day. Empty bowl energy."}</p></div>`;
   $("clearDay").classList.toggle("hidden", !items.length);
 }
 
@@ -310,7 +340,7 @@ function mealBlock(name, group) {
 
 function entryRow(x) {
   const src = x.source && x.source !== "dashboard" ? `<span class="tag">${esc(x.source)}</span>` : "";
-  return `<div class="entry">
+  return `<div class="entry${state.fresh.has(String(x.id)) ? " fresh" : ""}">
     <div class="entry-main">
       <div class="entry-name">${esc(x.description)}${src}</div>
       <div class="entry-details"><b>${kcal(x.calories)} kcal</b> · P ${fmt(x.protein_g)} · C ${fmt(x.carbs_g)} · F ${fmt(x.fat_g)}</div>
@@ -487,7 +517,7 @@ $("entryForm").addEventListener("submit", async (e) => {
     form.reset();
     form.querySelector(`input[name="meal"][value="${meal}"]`).checked = true; // keep last-used meal
     await refresh();
-    toast("Entry saved");
+    toast(pick(SAVED));
     $("food").focus();
   });
 });
@@ -505,7 +535,7 @@ $("clearDay").addEventListener("click", async () => {
   const { error } = await db.from("food_entries").delete().eq("user_id", state.user.id).eq("consumed_on", state.selectedDate);
   if (error) return toast(error.message, true);
   await refresh();
-  toast("Day cleared");
+  toast("Fresh bowl, fresh start.");
 });
 
 /* ------------------------------------------------------------------
@@ -658,7 +688,7 @@ $("weightForm").addEventListener("submit", async (e) => {
     if (error) return toast(error.message, true);
     $("wValue").blur();
     await refresh();
-    toast("Weight saved");
+    toast("Weighed in. Showing up counts.");
     syncBodyWeight();
   });
 });
@@ -725,7 +755,7 @@ $("targetsForm").addEventListener("submit", async (e) => {
     state.settings = { ...DEFAULT_SETTINGS, ...stripNulls(data) };
     fillTargetsForm();
     render();
-    toast("Targets saved");
+    toast("Targets saved. New game plan.");
   });
 });
 
