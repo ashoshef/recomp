@@ -16,6 +16,14 @@
 </head>
 <body>
 
+<!-- Static copy of the tester-request form so Netlify Forms can detect it at deploy time.
+     The visible form above submits to it with fetch(); Netlify then emails you (set up under Forms > Notifications). -->
+<form name="tester-request" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
+  <input type="hidden" name="form-name" value="tester-request">
+  <input type="email" name="email">
+  <input type="text" name="bot-field">
+</form>
+
 <!-- ============ AUTH ============ -->
 <section id="auth" class="auth hidden" aria-labelledby="authTitle">
   <div class="auth-inner">
@@ -28,19 +36,31 @@
           <span>Email</span>
           <input id="authEmail" class="input" type="email" autocomplete="email" required>
         </label>
-        <label class="field">
+        <label class="field" id="passwordField">
           <span>Password</span>
           <input id="authPassword" class="input" type="password" minlength="8" autocomplete="current-password" required>
         </label>
+        <input class="hp" type="text" id="authHp" name="bot-field" tabindex="-1" autocomplete="off" aria-hidden="true">
         <button id="authSubmit" class="btn primary block" type="submit">Sign in</button>
       </form>
-      <div class="auth-switch"><span id="switchPrompt">New here?</span> <button id="switchAuth" class="link" type="button">Create an account</button></div>
+      <div class="auth-switch"><span id="switchPrompt">Want to be a tester?</span> <button id="switchAuth" class="link" type="button">Request an account</button></div>
       <div id="authStatus" class="status hidden" role="status" aria-live="polite"></div>
       <div class="demo-cta">
         <span>Just looking?</span>
         <button id="demoBtn" class="btn small" type="button">Try the demo</button>
       </div>
     </div>
+    <aside class="disclaimer" aria-label="Medical disclaimer">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <div>
+        <strong>Not medical advice</strong>
+        <p>Wellfed and Wellfed Coach provide general information for education and tracking only. They are not a substitute for professional medical advice, diagnosis or treatment. Calorie, macro and TDEE numbers are rough estimates and can be off by 10&ndash;15% or more.</p>
+        <details class="disclaimer-more">
+          <summary><span class="more-closed">Read more</span><span class="more-open">Show less</span></summary>
+          <p>Talk to your doctor or a registered dietitian before changing your diet or exercise routine, especially if you are pregnant or breastfeeding, under 18, have a medical condition or take medication, or have a history of disordered eating. Never ignore professional advice or delay seeking it because of something you read here. If you think you may have a medical emergency, call your local emergency number (911 in the US).</p>
+        </details>
+      </div>
+    </aside>
     <p class="footnote">Private to your account · synced across devices</p>
   </div>
 </section>
@@ -48,7 +68,7 @@
 <!-- ============ APP ============ -->
 <div id="app" class="hidden">
   <div id="demoBanner" class="demo-banner hidden" role="status">
-    <span><b>Demo mode</b> · sample data, nothing is saved. Refresh to reset.</span>
+    <span id="demoBannerText"><b>Demo mode</b> · a blank slate to play with. Nothing is saved; refresh to reset.</span>
     <button id="exitDemo" class="link" type="button">Exit demo</button>
   </div>
   <header class="topbar">
@@ -68,6 +88,7 @@
         </summary>
         <div class="menu" role="menu">
           <div class="menu-email" id="accountEmail"></div>
+          <button class="menu-item" role="menuitem" id="redoIntro">Set up my profile</button>
           <button class="menu-item" role="menuitem" id="copyAccount">Copy account ID</button>
           <button class="menu-item danger" role="menuitem" id="signOut">Sign out</button>
         </div>
@@ -246,15 +267,16 @@
         </div>
         <div class="chat-history hidden" id="chatHistory" aria-label="Past conversations"></div>
         <div class="chat-log" id="chatLog" role="log" aria-live="polite" aria-label="Conversation"></div>
+        <div class="chat-intro hidden" id="chatIntro">
+          <span>Getting to know you &middot; takes about a minute</span>
+          <button class="btn ghost small" id="chatSkipIntro" type="button">Skip for now</button>
+        </div>
         <div class="chat-suggest" id="chatSuggest">
           <button type="button" class="pill">How am I doing today?</button>
           <button type="button" class="pill">Plan a high-protein dinner</button>
           <button type="button" class="pill">Log: 2 eggs and toast for breakfast</button>
         </div>
         <form class="chat-form" id="chatForm">
-          <button class="icon-btn chat-mic" id="chatMic" type="button" disabled title="Voice input coming soon" aria-label="Voice input (coming soon)">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          </button>
           <textarea class="input chat-input" id="chatInput" rows="1" maxlength="2000" placeholder="Ask coach anything…" aria-label="Message Wellfed Coach"></textarea>
           <button class="btn primary" id="chatSend" type="submit">Send</button>
         </form>
@@ -266,6 +288,10 @@
     <section id="targetsView" class="view hidden" aria-label="Targets">
       <div class="card narrow">
         <div class="card-title"><h2>Daily targets</h2></div>
+        <div class="targets-coach">
+          <div><strong>Not sure what to aim for?</strong><p>Tell the coach about yourself and get a rough TDEE estimate with suggested targets.</p></div>
+          <button class="btn small" id="targetsIntro" type="button">Estimate with coach</button>
+        </div>
         <form id="targetsForm" class="targets-form">
           <label class="field"><span>Calories (kcal)</span><input class="input" id="tCal" type="number" inputmode="numeric" min="1" step="1" required></label>
           <div class="num-grid three">
@@ -280,6 +306,14 @@
       </div>
     </section>
 
+    <details class="disclaimer disclaimer-fold" aria-label="Medical disclaimer">
+      <summary>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <strong>Not medical advice</strong>
+        <svg class="chev" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </summary>
+      <p>Wellfed and Wellfed Coach provide general information for education and tracking only. They are not a substitute for professional medical advice, diagnosis or treatment. Calorie, macro and TDEE numbers are rough estimates and can be off by 10&ndash;15% or more. Talk to your doctor or a registered dietitian before changing your diet or exercise routine, especially if you are pregnant or breastfeeding, under 18, have a medical condition or take medication, or have a history of disordered eating. Never ignore professional advice or delay seeking it because of something you read here. If you think you may have a medical emergency, call your local emergency number (911 in the US).</p>
+    </details>
     <p class="footnote">Wellfed · Real food, real results · Estimates are approximate · Securely synced with Supabase</p>
   </main>
 </div>

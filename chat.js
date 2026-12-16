@@ -28,15 +28,18 @@ const newUuid = () => (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-
   const r = (Math.random() * 16) | 0; return (c === "x" ? r : (r & 3) | 8).toString(16);
 }));
 
-export function initChat({ db, getToken, getUserId, onDataChanged, demoReply }) {
+export function initChat({ db, getToken, getUserId, onDataChanged, demoReply, onSkipIntro, onProfileSaved }) {
   const log = $("chatLog"), input = $("chatInput"), send = $("chatSend"), panel = $("chatHistory");
   let conversationId = newUuid();   // a brand-new chat only exists in the database after its first message
   let messages = [];                // {role, content}
   let busy = false;
+  let intro = false;                // first-time intro in progress (also started from the account menu)
 
   const hr = new Date().getHours();
   const hello = hr < 5 ? "Burning the midnight oil?" : hr < 12 ? "Good morning!" : hr < 18 ? "Good afternoon!" : "Good evening!";
   const WELCOME = hello + " Ask me anything about nutrition, meal planning, training or recovery, or just tell me what you ate and I'll estimate the macros and log it.";
+
+  const INTRO_WELCOME = "Welcome to **Wellfed**! I'm your coach. Let's get you set up so I can estimate how many calories you burn in a day (your TDEE).\n\nTell me a bit about yourself:\n- Your height and current weight\n- Your age and sex assigned at birth (only used for the metabolism math)\n- How active you are\n- What you're hoping to achieve\n\nShare it all at once or one piece at a time. This is general information, not medical advice. You can skip with the button below and set it up later from the Targets page.";
 
   function bubble(role, content, extraClass = "") {
     const el = document.createElement("div");
@@ -48,9 +51,10 @@ export function initChat({ db, getToken, getUserId, onDataChanged, demoReply }) 
   }
   function renderAll() {
     log.innerHTML = "";
-    if (!messages.length) bubble("assistant", WELCOME);
+    if (!messages.length) bubble("assistant", intro ? INTRO_WELCOME : WELCOME);
     messages.forEach((m) => bubble(m.role, m.content));
-    $("chatSuggest").classList.toggle("hidden", messages.length > 0);
+    $("chatSuggest").classList.toggle("hidden", messages.length > 0 || intro);
+    $("chatIntro").classList.toggle("hidden", !intro);
   }
 
   function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; }
@@ -134,7 +138,7 @@ export function initChat({ db, getToken, getUserId, onDataChanged, demoReply }) 
       res = await fetch(ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ message: text, request_id: requestId, conversation_id: conversationId }),
+        body: JSON.stringify({ message: text, request_id: requestId, conversation_id: conversationId, onboarding: intro }),
       });
     } catch { throw new Error("Couldn't reach the server. Check your connection and retry."); }
     let data = null;
@@ -156,6 +160,7 @@ export function initChat({ db, getToken, getUserId, onDataChanged, demoReply }) 
       messages.push({ role: "assistant", content: data.reply });
       bubble("assistant", data.reply);
       if (data.mutated) onDataChanged?.();
+      if (data.profile_saved) { intro = false; $("chatIntro").classList.add("hidden"); onProfileSaved?.(); }
     } catch (err) {
       typing.remove();
       const el = bubble("assistant", err.message, "error");
@@ -191,10 +196,23 @@ export function initChat({ db, getToken, getUserId, onDataChanged, demoReply }) 
   });
   $("chatNew").addEventListener("click", () => { if (!busy) newChat(); });
   $("chatHistoryBtn").addEventListener("click", toggleHistory);
+  $("chatSkipIntro").addEventListener("click", async () => {
+    if (busy) return;
+    try { await onSkipIntro?.(); } catch { notice("Couldn't skip just now. Please try again."); return; }
+    intro = false;
+    if (!messages.length) renderAll(); else $("chatIntro").classList.add("hidden");
+  });
 
   renderAll();
 
   return {
+    /** Start the first-time intro. fresh=true opens a brand-new chat for it (used from the account menu). */
+    beginIntro({ fresh = false } = {}) {
+      if (busy) return;
+      if (fresh) { conversationId = newUuid(); messages = []; closeHistory(); }
+      intro = true;
+      renderAll();
+    },
     /** Call after sign-in: resume the most recent conversation, if there is one. */
     async start() {
       try {

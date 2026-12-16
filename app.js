@@ -1,7 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
 import { initChat } from "./chat.js";
 import { createDemoBackend, demoCoachReply, DEMO_USER } from "./demo.js";
-import { leafBurst, replay, pick, SAVED } from "./whimsy.js";
+import { leafBurst, replay, pick, SAVED, enterApp } from "./whimsy.js";
 
 /* ------------------------------------------------------------------
  * Supabase client
@@ -31,7 +31,7 @@ const state = {
   weights: [],        // weight_entries rows, ascending by measured_on
   weightError: null,
   selectedDate: localDate(),
-  signupMode: false,
+  requestMode: false,     // sign-in screen is showing the "request an account" form
   demo: false,
   loaded: false,          // false until the first data load finishes
   fresh: new Set(),       // entry ids that just appeared (for the slide-in)
@@ -87,34 +87,57 @@ function showStatus(message, isError = false) {
 }
 function showAuth() { $("auth").classList.remove("hidden"); $("app").classList.add("hidden"); }
 function toggleAuthMode() {
-  state.signupMode = !state.signupMode;
-  const s = state.signupMode;
-  $("authTitle").textContent = s ? "Create your account." : "Welcome back.";
-  $("authSubtitle").textContent = s ? "Create a private account to sync your food log across devices." : "Sign in to access your private, synced food log.";
-  $("authSubmit").textContent = s ? "Create account" : "Sign in";
-  $("switchPrompt").textContent = s ? "Already registered?" : "New here?";
-  $("switchAuth").textContent = s ? "Sign in" : "Create an account";
-  $("authPassword").autocomplete = s ? "new-password" : "current-password";
+  state.requestMode = !state.requestMode;
+  const r = state.requestMode;
+  $("authTitle").textContent = r ? "Want to be a tester?" : "Welcome back.";
+  $("authSubtitle").textContent = r
+    ? "Wellfed is in private testing. Leave your email and we'll set you up with an account. We'll only use it to contact you about testing."
+    : "Sign in to access your private, synced food log.";
+  $("authSubmit").textContent = r ? "Request an account" : "Sign in";
+  $("switchPrompt").textContent = r ? "Already have an account?" : "Want to be a tester?";
+  $("switchAuth").textContent = r ? "Sign in" : "Request an account";
+  $("passwordField").classList.toggle("hidden", r);
   $("authStatus").classList.add("hidden");
 }
 $("switchAuth").addEventListener("click", toggleAuthMode);
+
+// Tester requests: saved to Supabase (table tester_requests, insert-only for the public) and also posted to
+// Netlify Forms, which emails the site owner once a notification is configured. Either one succeeding counts.
+async function requestAccount(email) {
+  const [saved, emailed] = await Promise.allSettled([
+    db.from("tester_requests").insert({ email }),
+    fetch("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ "form-name": "tester-request", email, "bot-field": "" }).toString(),
+    }),
+  ]);
+  const savedOk = saved.status === "fulfilled" && (!saved.value.error || saved.value.error.code === "23505");   // 23505: already on the list
+  const emailedOk = emailed.status === "fulfilled" && emailed.value.ok;
+  if (!savedOk && !emailedOk) throw new Error("We couldn't send your request. Please try again in a moment.");
+  $("authEmail").value = "";
+  leafBurst(document.querySelector(".auth .brand-mark"), { count: 14 });
+  showStatus("Thanks! You're on the list. We'll email you when your account is ready.");
+}
 
 $("authForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const email = $("authEmail").value.trim(), password = $("authPassword").value;
   if (!email || !$("authEmail").checkValidity()) return showStatus("Enter a valid email address.", true);
+  if (state.requestMode) {
+    if ($("authHp").value) return showStatus("Thanks! You're on the list. We'll email you when your account is ready.");   // honeypot: bots fill it in
+    return busy($("authSubmit"), async () => {
+      try { await requestAccount(email); } catch (err) { showStatus(err.message, true); }
+    });
+  }
   if (password.length < 8) return showStatus("Password must be at least 8 characters.", true);
   await busy($("authSubmit"), async () => {
     try {
-      const result = state.signupMode
-        ? await db.auth.signUp({ email, password })
-        : await db.auth.signInWithPassword({ email, password });
+      const result = await db.auth.signInWithPassword({ email, password });
       if (result.error) throw result.error;
-      if (state.signupMode && !result.data.session) {
-        showStatus("Account created. Check your email for a confirmation link, then return here and sign in.");
-      } else if (result.data.session) {
+      if (result.data.session) {
         state.user = result.data.user;
-        await startApp();
+        await enterApp(startApp, document.querySelector(".auth .brand-mark"));
       }
     } catch (err) {
       showStatus(err.message || "Unable to sign in. Please try again.", true);
@@ -126,7 +149,15 @@ $("signOut").addEventListener("click", async () => {
   if (state.demo) { location.href = location.pathname; return; }   // leave demo mode
   await db.auth.signOut(); location.reload();
 });
-$("demoBtn").addEventListener("click", () => startDemo());
+function replayIntro() {
+  $("accountMenu").open = false;
+  if (state.demo) backend.resetIntro();   // let the scripted intro run again
+  switchTab("coach");
+  chat.beginIntro({ fresh: true });
+}
+$("redoIntro").addEventListener("click", replayIntro);
+$("targetsIntro").addEventListener("click", replayIntro);
+$("demoBtn").addEventListener("click", () => startDemo(document.querySelector(".auth .brand-mark")));
 $("exitDemo").addEventListener("click", () => { location.href = location.pathname; });
 $("copyAccount").addEventListener("click", async () => {
   $("accountMenu").open = false;
@@ -174,13 +205,15 @@ async function refresh() {
   }
 }
 
-async function startDemo() {
-  backend = createDemoBackend();
+async function startDemo(fromEl) {
+  const sample = new URLSearchParams(location.search).get("demo") === "sample";   // /?demo=sample starts with 30 days of data
+  backend = createDemoBackend({ sample });
   state.demo = true;
   state.user = { ...DEMO_USER };
+  $("demoBannerText").innerHTML = sample ? "<b>Demo mode</b> · sample data, nothing is saved. Refresh to reset." : "<b>Demo mode</b> · a blank slate to play with. Nothing is saved; refresh to reset.";
   $("demoBanner").classList.remove("hidden");
   $("signOut").textContent = "Exit demo";
-  await startApp();
+  await enterApp(startApp, fromEl);
 }
 
 async function startApp() {
@@ -197,8 +230,19 @@ async function startApp() {
     state.settings = { ...DEFAULT_SETTINGS, ...stripNulls(created) };
   }
   fillTargetsForm();
-  chat.start();   // resume the latest coach conversation; never blocks or breaks the dashboard
+  startCoach().catch(() => {});   // resume the latest coach conversation / first-time intro; never blocks the dashboard
   await refresh();
+}
+// First login: resume the latest chat, then have the coach introduce itself if the user has never finished (or skipped) the intro.
+async function startCoach() {
+  await chat.start();
+  const { data, error } = await db.from("coach_profiles").select("onboarded_at").eq("user_id", state.user.id).maybeSingle();
+  if (error) return;                       // e.g. the migration has not been applied yet: never block the app
+  if (!data || !data.onboarded_at) { switchTab("coach"); chat.beginIntro(); }
+}
+async function reloadSettings() {
+  const { data } = await db.from("recomp_settings").select("*").eq("user_id", state.user.id).maybeSingle();
+  if (data) { state.settings = { ...DEFAULT_SETTINGS, ...stripNulls(data) }; fillTargetsForm(); }
 }
 function stripNulls(o) { return Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== null && v !== undefined)); }
 
@@ -773,7 +817,15 @@ const chat = initChat({
   demoReply: () => (state.demo ? (text) => demoCoachReply(backend, text) : null),
   getToken: async () => (await db.auth.getSession()).data.session?.access_token || null,
   // The coach changed data server-side: reload from Supabase so the dashboard shows verified rows.
-  onDataChanged: () => refresh().catch((err) => toast(err.message, true)),
+  // The coach may also have changed targets or body weight, so reload settings too.
+  onDataChanged: () => reloadSettings().then(refresh).catch((err) => toast(err.message, true)),
+  // "Skip for now": remember it so the intro does not come back at the next login.
+  onSkipIntro: async () => {
+    const { error } = await db.from("coach_profiles").upsert({ user_id: state.user.id, onboarded_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (error) throw error;
+    toast("No problem. You can set up your profile any time from the Targets page.");
+  },
+  onProfileSaved: () => { leafBurst(document.querySelector(".topbar .brand-mark"), { count: 16 }); toast("You're all set. Welcome aboard!"); },
 });
 
 async function init() {

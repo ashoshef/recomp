@@ -52,3 +52,74 @@ export function replay(el, cls) {
   void el.offsetWidth;
   el.classList.add(cls);
 }
+
+/* ------------------------------------------------------------------
+ * The entrance: the sign-in logo hops, its tomato circle swells to fill the screen,
+ * a big bowl sprouts while the app loads behind the veil, then the veil shrinks
+ * down into the logo in the top bar.
+ *   run    - async function that actually shows the app (it is awaited while covered)
+ *   fromEl - the logo to burst out of; omit to start already covered (e.g. /?demo)
+ * ------------------------------------------------------------------ */
+const HOP = 320, EXPAND = 520, HOLD = 450, COLLAPSE = 620;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const BOWL = `<svg viewBox="8 8 48 48" aria-hidden="true"><path d="M13 33H51A19 19 0 0 1 13 33Z" fill="#fff8ec"/><path class="leaf l1" d="M32 31C31 22 25 17 17 17 17 25 23 31 32 31Z" fill="#f6c453"/><path class="leaf l2" d="M32 31C33 20 39 14 48 14 48 23 41 30 32 31Z" fill="#21513d"/></svg>`;
+let entering = false;
+
+export async function enterApp(run, fromEl) {
+  if (reduced()) return run();
+  if (entering) return;
+  entering = true;
+  const veil = document.createElement("div");
+  try {
+    const vw = innerWidth, vh = innerHeight;
+    const rect = fromEl?.getBoundingClientRect();
+    const hasOrigin = !!(rect && rect.width);
+    const cx = hasOrigin ? rect.left + rect.width / 2 : vw / 2;
+    const cy = hasOrigin ? rect.top + rect.height / 2 : vh / 2;
+    const maxR = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) + 24;
+    const clip = (r, x, y) => `circle(${r}px at ${x}px ${y}px)`;
+
+    veil.className = "veil";
+    veil.setAttribute("aria-hidden", "true");
+    if (hasOrigin) {
+      replay(fromEl, "boing");
+      leafBurst(fromEl, { count: 12 });
+      await wait(HOP);
+      veil.style.clipPath = clip(rect.width / 2, cx, cy);
+      document.body.appendChild(veil);
+      await veil.animate({ clipPath: [clip(rect.width / 2, cx, cy), clip(maxR, cx, cy)] },
+        { duration: EXPAND, easing: "cubic-bezier(.65,0,.35,1)", fill: "forwards" }).finished;
+    } else {
+      document.body.appendChild(veil);
+    }
+    veil.style.clipPath = clip(maxR, cx, cy);
+
+    const logo = document.createElement("div");
+    logo.className = "veil-logo";
+    logo.innerHTML = BOWL;
+    veil.appendChild(logo);
+
+    try { await Promise.all([run(), wait(HOLD)]); }
+    catch (err) {
+      await veil.animate({ opacity: [1, 0] }, { duration: 200, fill: "forwards" }).finished;
+      throw err;
+    }
+
+    const target = document.querySelector(".topbar .brand-mark");
+    const tr = target?.getBoundingClientRect();
+    if (tr && tr.width) {
+      const tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2;
+      logo.animate({ transform: ["scale(1)", "scale(.1)"], opacity: [1, 0] }, { duration: COLLAPSE * 0.75, easing: "ease-in", fill: "forwards" });
+      await veil.animate({ clipPath: [clip(maxR, cx, cy), clip(tr.width / 2, tx, ty)] },
+        { duration: COLLAPSE, easing: "cubic-bezier(.7,0,.3,1)", fill: "forwards" }).finished;
+      veil.remove();
+      replay(target, "boing");
+      leafBurst(target, { count: 12 });
+    } else {
+      await veil.animate({ opacity: [1, 0] }, { duration: 250, fill: "forwards" }).finished;
+    }
+  } finally {
+    veil.remove();
+    entering = false;
+  }
+}
