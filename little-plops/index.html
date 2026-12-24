@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Little Plops</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/little-plops/icon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+<style>
+/* One pastel palette in both themes: strawberry milk, mint, butter, cocoa ink, berry accent */
+:root{color-scheme:light;--pink:#ffd9e4;--milk:#fff7f9;--mint:#c4efdf;--butter:#fff0b3;--ink:#4a2c38;--soft:#7d5a68;--berry:#b92d63;--line:#f3bfd0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--milk);color:var(--ink);font:500 16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",ui-rounded,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Mochiy Pop One","M PLUS Rounded 1c",ui-rounded,sans-serif;font-weight:400;line-height:1.15;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:22px;padding:8px 16px;font-weight:700}
+svg{display:block;max-width:100%}
+:focus-visible,input:focus-visible+span{outline:3px solid var(--berry);outline-offset:2px}
+.wrap{max-width:760px;margin:auto;padding-inline:16px}
+.main{background:var(--berry);color:#fff}.mint{background:var(--mint)}.plain{background:#fff;border:2px solid var(--line)}
+.sr{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{background:var(--pink);padding-top:18px}
+.top h1{font-size:20px}.bartop{display:flex;align-items:center;gap:10px}.home{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:#fff}
+.people{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
+.people button{display:flex;align-items:center;gap:6px;background:#ffffff99;padding:4px 14px 4px 8px;overflow-wrap:anywhere;text-align:start}
+.people button[aria-pressed=true]{background:#fff;box-shadow:0 0 0 3px var(--berry)}
+.people .add{padding-inline:14px;background:none;border:2px dashed #d988a4}
+.big{font-size:clamp(32px,8vw,46px);text-wrap:balance}
+#sub{margin:6px 0 0;color:#6d4355}
+#scene{width:100%;height:auto;margin-top:4px}
+.bob{animation:bob 2.6s ease-in-out infinite}.bob.b{animation-delay:-1.1s}
+@keyframes bob{50%{transform:translateY(-5px)}}
+.go{background:var(--mint);padding-bottom:20px}
+.go .wrap{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.go button{min-height:60px;font-size:17px;border-radius:30px;box-shadow:0 4px 0 #0000001f}
+.go button:active{transform:translateY(3px);box-shadow:none}
+#notice{background:var(--butter);padding:10px 0}
+</style>
+<header class="top"><div class="wrap">
+<div class="bartop"><a class="home" href="/" aria-label="All apps"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 11L12 4L20 11V19Q20 20 19 20H15V14H9V20H5Q4 20 4 19Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg></a><h1>Little Plops</h1></div>
+<div class="people" id="people"></div>
+<p class="big" id="last">Opening the log</p><p id="sub">One moment.</p>
+</div>
+<div class="wrap" style="padding:0"><svg id="scene" viewBox="0 0 400 190" role="img" aria-label="A smiling toilet with its poop, water and kiwi friends"></svg></div>
+</header>
+<div class="go"><div class="wrap"><button class="main" id="b-poop" data-act="poop">Log a poop</button><button class="plain" id="b-help" data-act="help">Log a helper</button></div></div>
+<div id="notice" role="status" hidden><div class="wrap"></div></div>
+
+<style>
+main{padding-block:22px 90px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.seg{display:flex;background:var(--pink);border-radius:24px;padding:4px}
+.seg button{padding:6px 16px}.seg button[aria-pressed=true]{background:#fff}
+.month{display:flex;align-items:center}.month h2{font-size:18px;text-align:center;min-width:8.5em}.month button{width:44px;padding:0;font-size:22px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal b{text-align:center;font-size:13px;color:var(--soft)}
+.cal button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:3px 0;min-height:78px;border-radius:16px;background:#fff;font-size:13px;line-height:1.3}
+.cal .has{background:var(--butter)}.cal .aid{background:#dff7ee}
+.cal .now{box-shadow:inset 0 0 0 2px #e58aa9}.cal [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--berry)}
+.cal .late{background:none;min-height:44px;color:#a58793}
+.cal i{position:absolute;right:2px;top:2px;background:var(--berry);color:#fff;font:700 13px/18px inherit;font-style:normal;min-width:18px;border-radius:9px;text-align:center}
+.cal .minis{display:flex;margin-top:auto}
+h3{font-size:16px;margin:22px 0 8px}
+.row{display:grid;grid-template-columns:58px 1fr auto;gap:12px;align-items:center;width:100%;text-align:start;background:#fff;border-radius:20px;padding:8px 14px 8px 8px;margin-bottom:8px;font-weight:500}
+.row .pic{background:var(--butter);border-radius:16px;padding:4px}.row.h .pic{background:var(--mint)}
+.row strong{display:block;line-height:1.3}.row span{overflow-wrap:anywhere}.row small{font-size:14px;color:var(--soft)}
+.empty{display:flex;align-items:center;gap:14px;background:var(--pink);border-radius:24px;padding:14px 18px}
+.empty svg{flex:none}
+.two{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<main class="wrap">
+<div class="bar"><div class="seg" role="group" aria-label="View"><button id="v-cal" data-act="view" data-v="cal">Calendar</button><button id="v-list" data-act="view" data-v="list">List</button></div><div id="tools"></div></div>
+<div id="view"></div>
+</main>
+
+<style>
+dialog{border:0;padding:0;color:var(--ink);background:var(--milk);width:min(560px,100%);max-width:100%;max-height:92dvh;border-radius:30px;overflow:auto}
+dialog::backdrop{background:#4a2c3880}
+@media(max-width:600px){dialog{margin:auto 0 0;border-radius:30px 30px 0 0}}
+dialog form{padding:20px 16px 0}
+dialog h2{font-size:23px;padding-right:50px;overflow-wrap:anywhere}
+.x{position:absolute;right:12px;top:12px;width:44px;padding:0;background:var(--pink);font-size:20px}
+fieldset{border:0;padding:0;margin:18px 0 0}legend,.lab{font-weight:800;padding:0;margin-bottom:8px;display:block}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+.opts.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.opts label{position:relative;cursor:pointer}
+.opts span{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-height:44px;gap:2px;background:#fff;border-radius:18px;padding:6px 3px 8px;font-size:13px;line-height:1.2;text-align:center;overflow-wrap:anywhere;border:3px solid transparent}
+.opts input:checked+span{background:var(--butter);border-color:var(--berry);font-weight:800}
+.pills{display:flex;flex-wrap:wrap;gap:8px}.pills label{position:relative;cursor:pointer}
+.pills span{display:block;padding:9px 16px;background:#fff;border-radius:22px;border:3px solid transparent}.pills input:checked+span{background:var(--butter);border-color:var(--berry);font-weight:700}
+.hint{background:var(--mint);border-radius:16px;padding:10px 14px;margin:10px 0 0;font-size:15px}.hint.care{background:#ffe0a8}
+input[type=text],input[type=datetime-local],textarea{width:100%;font-size:16px;min-height:48px;border:2px solid var(--line);border-radius:16px;padding:10px 14px;background:#fff}
+#f-at{margin-top:8px}
+.foot{position:sticky;bottom:0;background:var(--milk);padding:14px 0 18px;margin-top:14px;display:flex;gap:10px;align-items:center}
+.foot .main{flex:1;min-height:54px;border-radius:27px}
+.err{color:#a3154b;font-weight:700;margin:10px 0 0}
+.mine{margin-top:14px;background:var(--pink);border-radius:20px;padding:14px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:26px;padding:6px 8px 6px 20px;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 32px);min-height:52px}
+#toast button{color:#ffd9e4;text-decoration:underline}
+</style>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script type="module" src="/little-plops/app.js"></script>
+</body></html>

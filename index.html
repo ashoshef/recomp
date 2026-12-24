@@ -3,344 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#fbf5ea" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141a15" media="(prefers-color-scheme: dark)">
-<title>Wellfed — Daily Nutrition</title>
-<link rel="icon" href="logo.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=DM+Sans:wght@400..700&display=swap">
-<link rel="stylesheet" href="styles.css">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#fff8ec">
+<title>Wellfed, Little Bowls, Little Plops</title>
+<script>
+// Wellfed used to live at this address. Keep old demo links (/?demo, /?demo=sample) working.
+if (new URLSearchParams(location.search).has("demo")) location.replace("/well-fed/" + location.search);
+</script>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Mochiy+Pop+One&display=swap">
+<link rel="stylesheet" href="/home.css">
 </head>
 <body>
+<header>
+  <p id="who" role="status"></p>
+  <button id="signIn" type="button" hidden>Sign in</button>
+  <button id="signOut" type="button" hidden>Sign out</button>
+</header>
+<main>
+  <h1 class="sr">Choose an app</h1>
+  <a class="app wellfed" href="/well-fed/"><img src="/logo.svg" alt="" width="220" height="220"><span>wellfed</span></a>
+  <a class="app bowls" href="/little-bowls/" data-private><img src="/little-bowls/icon.svg" alt="" width="220" height="220"><span>Little Bowls</span></a>
+  <a class="app plops" href="/little-plops/" data-private><img src="/little-plops/icon.svg" alt="" width="220" height="220"><span>Little Plops</span></a>
+</main>
 
-<!-- Static copy of the tester-request form so Netlify Forms can detect it at deploy time.
-     The visible form above submits to it with fetch(); Netlify then emails you (set up under Forms > Notifications). -->
-<form name="tester-request" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
-  <input type="hidden" name="form-name" value="tester-request">
-  <input type="email" name="email">
-  <input type="text" name="bot-field">
-</form>
-
-<!-- ============ AUTH ============ -->
-<section id="auth" class="auth hidden" aria-labelledby="authTitle">
-  <div class="auth-inner">
-    <div class="brand"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#e0573f"/><path d="M13 33H51A19 19 0 0 1 13 33Z" fill="#fff8ec"/><path d="M32 31C31 22 25 17 17 17 17 25 23 31 32 31Z" fill="#f6c453" class="leaf l1"/><path d="M32 31C33 20 39 14 48 14 48 23 41 30 32 31Z" fill="#21513d" class="leaf l2"/></svg><span class="brand-text">wellfed</span></div>
-    <div class="card auth-card">
-      <h1 id="authTitle">Welcome back.</h1>
-      <p id="authSubtitle" class="muted">Sign in to access your private, synced food log.</p>
-      <form id="authForm" novalidate>
-        <label class="field">
-          <span>Email</span>
-          <input id="authEmail" class="input" type="email" autocomplete="email" required>
-        </label>
-        <label class="field" id="passwordField">
-          <span>Password</span>
-          <input id="authPassword" class="input" type="password" minlength="8" autocomplete="current-password" required>
-        </label>
-        <input class="hp" type="text" id="authHp" name="bot-field" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <button id="authSubmit" class="btn primary block" type="submit">Sign in</button>
-      </form>
-      <div class="auth-switch"><span id="switchPrompt">Want to be a tester?</span> <button id="switchAuth" class="link" type="button">Request an account</button></div>
-      <div id="authStatus" class="status hidden" role="status" aria-live="polite"></div>
-      <div class="demo-cta">
-        <span>Just looking?</span>
-        <button id="demoBtn" class="btn small" type="button">Try the demo</button>
-      </div>
-    </div>
-    <aside class="disclaimer" aria-label="Medical disclaimer">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-      <div>
-        <strong>Not medical advice</strong>
-        <p>Wellfed and Wellfed Coach provide general information for education and tracking only. They are not a substitute for professional medical advice, diagnosis or treatment. Calorie, macro and TDEE numbers are rough estimates and can be off by 10&ndash;15% or more.</p>
-        <details class="disclaimer-more">
-          <summary><span class="more-closed">Read more</span><span class="more-open">Show less</span></summary>
-          <p>Talk to your doctor or a registered dietitian before changing your diet or exercise routine, especially if you are pregnant or breastfeeding, under 18, have a medical condition or take medication, or have a history of disordered eating. Never ignore professional advice or delay seeking it because of something you read here. If you think you may have a medical emergency, call your local emergency number (911 in the US).</p>
-        </details>
-      </div>
-    </aside>
-    <p class="footnote">Private to your account · synced across devices</p>
-  </div>
-</section>
-
-<!-- ============ APP ============ -->
-<div id="app" class="hidden">
-  <div id="demoBanner" class="demo-banner hidden" role="status">
-    <span id="demoBannerText"><b>Demo mode</b> · a blank slate to play with. Nothing is saved; refresh to reset.</span>
-    <button id="exitDemo" class="link" type="button">Exit demo</button>
-  </div>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#e0573f"/><path d="M13 33H51A19 19 0 0 1 13 33Z" fill="#fff8ec"/><path d="M32 31C31 22 25 17 17 17 17 25 23 31 32 31Z" fill="#f6c453" class="leaf l1"/><path d="M32 31C33 20 39 14 48 14 48 23 41 30 32 31Z" fill="#21513d" class="leaf l2"/></svg><span class="brand-text">wellfed</span></div>
-
-      <nav class="tabs" role="tablist" aria-label="Sections">
-        <button class="tab active" role="tab" aria-selected="true" data-tab="coach">Coach</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="today">Today</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="history">History</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="targets">Targets</button>
-      </nav>
-
-      <details class="account" id="accountMenu">
-        <summary class="icon-btn" aria-label="Account menu">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </summary>
-        <div class="menu" role="menu">
-          <div class="menu-email" id="accountEmail"></div>
-          <button class="menu-item" role="menuitem" id="redoIntro">Set up my profile</button>
-          <button class="menu-item" role="menuitem" id="copyAccount">Copy account ID</button>
-          <button class="menu-item danger" role="menuitem" id="signOut">Sign out</button>
-        </div>
-      </details>
-    </div>
-  </header>
-
-  <main class="container">
-    <!-- Date navigator (shared by Today) -->
-    <div class="datebar hidden" id="datebar">
-      <button class="icon-btn" id="prevDay" aria-label="Previous day">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <div class="datebar-center">
-        <div class="datebar-label" id="dateLabel"></div>
-        <button class="pill hidden" id="goToday" type="button">Back to today</button>
-      </div>
-      <button class="icon-btn" id="nextDay" aria-label="Next day">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-    </div>
-
-    <!-- ---------- TODAY ---------- -->
-    <section id="todayView" class="view hidden" aria-label="Daily summary">
-      <div class="layout">
-        <div class="col-main">
-          <div class="card hero">
-            <div class="ring-wrap">
-              <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
-                <circle class="ring-track" cx="60" cy="60" r="52"/>
-                <circle class="ring-fill" id="calRing" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="0 100"/>
-              </svg>
-              <div class="ring-center">
-                <div class="ring-pct" id="calPercent">0%</div>
-                <div class="ring-sub">of target</div>
-              </div>
-            </div>
-            <div class="hero-body">
-              <div class="eyebrow">Fueled so far today</div>
-              <div class="big"><span id="calNow">0</span><span class="goal"> / <span id="calGoal">2,250</span> kcal</span></div>
-              <div class="remaining" id="calLeft"></div>
-              <div class="macro-split" id="macroSplit" aria-hidden="true"></div>
-              <div class="macro-split-legend" id="macroLegend"></div>
-            </div>
-          </div>
-
-          <div class="macros">
-            <div class="card macro" data-macro="protein">
-              <div class="macro-head"><span class="dot"></span>Protein</div>
-              <div class="macro-num"><span id="pNow">0</span><span class="goal"> / <span id="pGoal">150</span> g</span></div>
-              <div class="bar"><div class="bar-fill" id="pBar"></div></div>
-              <div class="macro-sub" id="pLeft"></div>
-            </div>
-            <div class="card macro" data-macro="carbs">
-              <div class="macro-head"><span class="dot"></span>Carbs</div>
-              <div class="macro-num"><span id="cNow">0</span><span class="goal"> / <span id="cGoal">255</span> g</span></div>
-              <div class="bar"><div class="bar-fill" id="cBar"></div></div>
-              <div class="macro-sub" id="cLeft"></div>
-            </div>
-            <div class="card macro" data-macro="fat">
-              <div class="macro-head"><span class="dot"></span>Fat</div>
-              <div class="macro-num"><span id="fNow">0</span><span class="goal"> / <span id="fGoal">70</span> g</span></div>
-              <div class="bar"><div class="bar-fill" id="fBar"></div></div>
-              <div class="macro-sub" id="fLeft"></div>
-            </div>
-          </div>
-
-          <div class="card log-card">
-            <div class="card-title">
-              <h2>Food log</h2>
-              <button class="btn ghost small" id="clearDay">Clear day</button>
-            </div>
-            <div id="meals" aria-live="polite"></div>
-          </div>
-        </div>
-
-        <aside class="col-side">
-          <div class="card insight">
-            <div class="eyebrow">TL;DR</div>
-            <div id="tldr"></div>
-          </div>
-
-          <div class="card add-card">
-            <div class="card-title"><h2>What did you eat?</h2></div>
-            <form id="entryForm" class="entry-form">
-              <label class="field">
-                <span>Food / description</span>
-                <input class="input" id="food" placeholder="e.g. Greek yogurt with berries" required autocomplete="off">
-              </label>
-              <div class="field">
-                <span id="mealLabel">Meal</span>
-                <div class="segmented" role="radiogroup" aria-labelledby="mealLabel" id="mealPicker">
-                  <label><input type="radio" name="meal" value="Breakfast" checked><span>Breakfast</span></label>
-                  <label><input type="radio" name="meal" value="Lunch"><span>Lunch</span></label>
-                  <label><input type="radio" name="meal" value="Dinner"><span>Dinner</span></label>
-                  <label><input type="radio" name="meal" value="Snack"><span>Snack</span></label>
-                </div>
-              </div>
-              <div class="num-grid">
-                <label class="field"><span>Calories</span><input class="input" id="kcal" type="number" inputmode="numeric" min="0" placeholder="0" required></label>
-                <label class="field"><span>Protein (g)</span><input class="input" id="protein" type="number" inputmode="decimal" min="0" step=".1" placeholder="0"></label>
-                <label class="field"><span>Carbs (g)</span><input class="input" id="carbs" type="number" inputmode="decimal" min="0" step=".1" placeholder="0"></label>
-                <label class="field"><span>Fat (g)</span><input class="input" id="fat" type="number" inputmode="decimal" min="0" step=".1" placeholder="0"></label>
-              </div>
-              <button class="btn primary block" type="submit" id="addBtn">Add to <span id="addDayLabel">today's</span> log</button>
-            </form>
-            <p class="hint">Entries save to your private Supabase account and sync across devices. Chat logs can be added from the connected ChatGPT conversation after account setup.</p>
-          </div>
-
-          <div class="card weight-card">
-            <div class="card-title"><h2>Weight</h2><span class="weight-avg" id="weightAvg"></span></div>
-            <form id="weightForm" class="weight-form">
-              <label class="field-label" for="wValue" id="weightLabel">Today's weigh-in (lb)</label>
-              <div class="weight-row">
-                <input class="input" id="wValue" type="number" inputmode="decimal" min="1" max="1500" step=".1" required>
-                <button class="btn primary" id="wSave" type="submit">Save</button>
-              </div>
-              <div class="weight-status" id="weightStatus" aria-live="polite"></div>
-              <button class="link danger-link hidden" id="wDelete" type="button">Remove this weigh-in</button>
-            </form>
-          </div>
-        </aside>
-      </div>
-    </section>
-
-    <!-- ---------- HISTORY ---------- -->
-    <section id="historyView" class="view hidden" aria-label="History">
-      <div class="stats" id="stats"></div>
-
-      <div class="card">
-        <div class="card-title">
-          <h2>Calories · last 14 days</h2>
-          <div class="legend"><span class="lg lg-bar"></span>Intake <span class="lg lg-line"></span>Target</div>
-        </div>
-        <div class="chart" id="calChart"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">
-          <h2>Protein · last 14 days</h2>
-          <div class="legend"><span class="lg lg-bar protein"></span>Protein <span class="lg lg-line"></span>Target</div>
-        </div>
-        <div class="chart" id="proteinChart"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">
-          <h2>Weight · last 30 days</h2>
-          <div class="legend"><span class="lg lg-dot"></span>Weigh-in <span class="lg lg-avg"></span>7-day avg</div>
-        </div>
-        <div class="weight-summary" id="weightSummary"></div>
-        <div id="weightChart"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">
-          <h2>Daily history</h2>
-          <button class="btn small" id="export">Export CSV</button>
-        </div>
-        <div id="history" class="history"></div>
-      </div>
-    </section>
-
-    <!-- ---------- COACH ---------- -->
-    <section id="coachView" class="view" aria-label="Wellfed Coach">
-      <div class="card chat">
-        <div class="chat-head">
-          <div>
-            <h2>Wellfed Coach</h2>
-            <p class="muted chat-sub">Ask me anything, or just tell me what you ate and I'll log it for you.</p>
-          </div>
-          <div class="chat-actions">
-            <button class="btn ghost small" id="chatHistoryBtn" type="button" aria-expanded="false" aria-controls="chatHistory">History</button>
-            <button class="btn ghost small" id="chatNew" type="button">New chat</button>
-          </div>
-        </div>
-        <div class="chat-history hidden" id="chatHistory" aria-label="Past conversations"></div>
-        <div class="chat-log" id="chatLog" role="log" aria-live="polite" aria-label="Conversation"></div>
-        <div class="chat-intro hidden" id="chatIntro">
-          <span>Getting to know you &middot; takes about a minute</span>
-          <button class="btn ghost small" id="chatSkipIntro" type="button">Skip for now</button>
-        </div>
-        <div class="chat-suggest" id="chatSuggest">
-          <button type="button" class="pill">How am I doing today?</button>
-          <button type="button" class="pill">Plan a high-protein dinner</button>
-          <button type="button" class="pill">Log: 2 eggs and toast for breakfast</button>
-        </div>
-        <form class="chat-form" id="chatForm">
-          <textarea class="input chat-input" id="chatInput" rows="1" maxlength="2000" placeholder="Ask coach anything…" aria-label="Message Wellfed Coach"></textarea>
-          <button class="btn primary" id="chatSend" type="submit">Send</button>
-        </form>
-        <p class="hint">Enter to send · Shift+Enter for a new line · estimates are approximate</p>
-      </div>
-    </section>
-
-    <!-- ---------- TARGETS ---------- -->
-    <section id="targetsView" class="view hidden" aria-label="Targets">
-      <div class="card narrow">
-        <div class="card-title"><h2>Daily targets</h2></div>
-        <div class="targets-coach">
-          <div><strong>Not sure what to aim for?</strong><p>Tell the coach about yourself and get a rough TDEE estimate with suggested targets.</p></div>
-          <button class="btn small" id="targetsIntro" type="button">Estimate with coach</button>
-        </div>
-        <form id="targetsForm" class="targets-form">
-          <label class="field"><span>Calories (kcal)</span><input class="input" id="tCal" type="number" inputmode="numeric" min="1" step="1" required></label>
-          <div class="num-grid three">
-            <label class="field"><span>Protein (g)</span><input class="input" id="tProtein" type="number" inputmode="numeric" min="0" step="1" required></label>
-            <label class="field"><span>Carbs (g)</span><input class="input" id="tCarbs" type="number" inputmode="numeric" min="0" step="1" required></label>
-            <label class="field"><span>Fat (g)</span><input class="input" id="tFat" type="number" inputmode="numeric" min="0" step="1" required></label>
-          </div>
-          <label class="field"><span>Body weight (lb) · updates from your latest weigh-in</span><input class="input" id="tWeight" type="number" inputmode="decimal" min="0" step=".1"></label>
-          <div class="targets-summary" id="targetsSummary"></div>
-          <button class="btn primary block" type="submit" id="saveTargets">Save targets</button>
-        </form>
-      </div>
-    </section>
-
-    <details class="disclaimer disclaimer-fold" aria-label="Medical disclaimer">
-      <summary>
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-        <strong>Not medical advice</strong>
-        <svg class="chev" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </summary>
-      <p>Wellfed and Wellfed Coach provide general information for education and tracking only. They are not a substitute for professional medical advice, diagnosis or treatment. Calorie, macro and TDEE numbers are rough estimates and can be off by 10&ndash;15% or more. Talk to your doctor or a registered dietitian before changing your diet or exercise routine, especially if you are pregnant or breastfeeding, under 18, have a medical condition or take medication, or have a history of disordered eating. Never ignore professional advice or delay seeking it because of something you read here. If you think you may have a medical emergency, call your local emergency number (911 in the US).</p>
-    </details>
-    <p class="footnote">Wellfed · Real food, real results · Estimates are approximate · Securely synced with Supabase</p>
-  </main>
-</div>
-
-<!-- Edit dialog -->
-<dialog id="editDialog" class="dialog" aria-labelledby="editTitle">
-  <form id="editForm" method="dialog">
-    <h2 id="editTitle">Edit entry</h2>
-    <label class="field"><span>Food / description</span><input class="input" id="eFood" required></label>
-    <label class="field"><span>Meal</span>
-      <select class="input" id="eMeal"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select>
-    </label>
-    <div class="num-grid">
-      <label class="field"><span>Calories</span><input class="input" id="eKcal" type="number" inputmode="numeric" min="0" required></label>
-      <label class="field"><span>Protein (g)</span><input class="input" id="eProtein" type="number" inputmode="decimal" min="0" step=".1"></label>
-      <label class="field"><span>Carbs (g)</span><input class="input" id="eCarbs" type="number" inputmode="decimal" min="0" step=".1"></label>
-      <label class="field"><span>Fat (g)</span><input class="input" id="eFat" type="number" inputmode="decimal" min="0" step=".1"></label>
-    </div>
-    <div class="dialog-actions">
-      <button class="btn ghost" type="button" id="editCancel">Cancel</button>
-      <button class="btn primary" type="submit" id="editSave">Save changes</button>
-    </div>
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form id="form" novalidate>
+    <button class="x" id="close" type="button" aria-label="Close">×</button>
+    <h2 id="dlgTitle">Sign in</h2>
+    <p>One account for all three. Use your Wellfed email and password.</p>
+    <label>Email<input id="email" type="email" autocomplete="email" autofocus required></label>
+    <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="err" role="alert" hidden></p>
+    <button class="go" id="submit" type="submit">Sign in</button>
   </form>
 </dialog>
-
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-<script type="module" src="app.js"></script>
+<script type="module" src="/home.js"></script>
 </body>
 </html>

@@ -1,4 +1,13 @@
-WELLFED FOOD LOG — NETLIFY DEPLOY
+WELLFED, LITTLE BOWLS, LITTLE PLOPS — NETLIFY DEPLOY
+
+THREE APPS, ONE SITE, ONE SIGN-IN
+  /               start screen (index.html, home.css, home.js)
+  /well-fed/      Wellfed food log and coach (well-fed/index.html + app.js, chat.js, styles.css ... in the repo root)
+  /little-bowls/  meal prep planner
+  /little-plops/  poop and helper log
+  shared/         Supabase client, session check and document store used by all of them
+Little Bowls and Little Plops store one JSON document per item in the app_documents table, private to each account.
+Old demo links (/?demo, /?demo=sample) forward to /well-fed/.
 
 This is a static web app that uses your Supabase project for authentication and data storage.
 
@@ -6,6 +15,9 @@ DEPLOY (Git-connected or Netlify CLI; drag-and-drop does NOT deploy functions)
 1. Apply, in order, in the Supabase SQL editor (or `supabase db push`):
    supabase/migrations/20261202000000_recomp_coach.sql
    supabase/migrations/20261202010000_recomp_coach_conversations.sql
+   supabase/migrations/20261216000000_wellfed_onboarding.sql
+   supabase/migrations/20261216010000_tester_requests.sql
+   supabase/migrations/20261224000000_app_documents.sql
 2. Push this repo and connect it in Netlify (Add new project > Import from Git), or run
    `npm i -g netlify-cli && netlify login && netlify deploy --prod`.
    netlify.toml publishes the repo root and bundles netlify/functions/chat.mjs (npm install runs automatically).

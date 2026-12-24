@@ -1,17 +1,13 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
+import { supabase as realDb } from "/shared/supabase.js";
 import { initChat } from "./chat.js";
 import { createDemoBackend, demoCoachReply, DEMO_USER } from "./demo.js";
 import { leafBurst, replay, pick, SAVED, enterApp } from "./whimsy.js";
 
 /* ------------------------------------------------------------------
- * Supabase client
- * Only the project URL and the *publishable* key belong here. All data
- * access is constrained by row-level security on food_entries and
- * recomp_settings. Never put a secret / service-role key in this file.
+ * Data access
+ * The Supabase client is shared with the start screen, Little Bowls and
+ * Little Plops (shared/supabase.js), so one sign-in covers all of them.
  * ------------------------------------------------------------------ */
-const SUPABASE_URL = "https://bqfivshbxtirmgrvphlz.supabase.co";
-const SUPABASE_KEY = "sb_publishable_agv0XcUYpLxnrzQDRmmA6w_FqUizAnY";
-const realDb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Every data call goes through `db`; demo mode swaps the backend for an in-memory one.
 let backend = realDb;
 const db = { from: (table) => backend.from(table), get auth() { return backend.auth; } };
@@ -213,6 +209,7 @@ async function startDemo(fromEl) {
   $("demoBannerText").innerHTML = sample ? "<b>Demo mode</b> · sample data, nothing is saved. Refresh to reset." : "<b>Demo mode</b> · a blank slate to play with. Nothing is saved; refresh to reset.";
   $("demoBanner").classList.remove("hidden");
   $("signOut").textContent = "Exit demo";
+  $("homeBtn").classList.add("hidden");   // the demo stands alone (it is embedded in a portfolio)
   await enterApp(startApp, fromEl);
 }
 

@@ -21,6 +21,7 @@ const ins = await A.c.from("food_entries").insert({ user_id: A.id, consumed_on: 
 if (ins.error) { console.error(ins.error); process.exit(1); }
 const id = ins.data.id;
 const convId = crypto.randomUUID();
+const docId = "rls-" + convId;
 try {
   const read = await B.c.from("food_entries").select("*").eq("id", id);
   check(!read.error && read.data.length === 0, "B cannot read A's entry");
@@ -56,6 +57,18 @@ try {
   check(!profile.error, "A can save a coaching profile");
   const rp = await B.c.from("coach_profiles").select("*").eq("user_id", A.id);
   check(!rp.error && rp.data.length === 0, "B cannot read A's coaching profile");
+
+  // --- Little Bowls / Little Plops (table from 20261224000000_app_documents.sql) ---
+  const doc = { user_id: A.id, app: "little_plops", id: docId, data: { k: "rls-check" } };
+  const d1 = await A.c.from("app_documents").insert(doc);
+  check(!d1.error, "A can save an app document");
+  const d2 = await B.c.from("app_documents").select("*").eq("id", docId);
+  check(!d2.error && d2.data.length === 0, "B cannot read A's app document");
+  const d3 = await B.c.from("app_documents").insert({ ...doc, id: docId + "-forged" });
+  check(!!d3.error, "B cannot insert an app document owned by A");
+  await B.c.from("app_documents").delete().eq("id", docId);
+  const d4 = await A.c.from("app_documents").select("id").eq("id", docId);
+  check(d4.data?.length === 1, "A's app document survives B's delete attempt");
   const anon = createClient(URL, KEY, { auth: { persistSession: false } });
   const anonRead = await anon.from("chat_messages").select("*");
   check(!!anonRead.error || anonRead.data.length === 0, "signed-out users read nothing from chat_messages");
@@ -64,6 +77,7 @@ try {
   const gone = await A.c.from("chat_messages").select("id").eq("conversation_id", convId);
   check(!clear.error && gone.data?.length === 0, "A can delete a conversation and its messages go with it");
 } finally {
+  await A.c.from("app_documents").delete().eq("id", docId).eq("user_id", A.id);
   await A.c.from("chat_conversations").delete().eq("id", convId).eq("user_id", A.id);
   await A.c.from("coach_profiles").delete().eq("user_id", A.id).eq("goal", "rls check");
   await A.c.from("food_entries").delete().eq("id", id).eq("user_id", A.id);
