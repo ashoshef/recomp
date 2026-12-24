@@ -1,6 +1,8 @@
 import { openDocs } from "/shared/session.js";
+import { supabase } from "/shared/supabase.js";
+import { planId, sendPlan } from "/shared/plan.js";
 
-const db = await openDocs("little_bowls");   // sends signed-out visitors to the start screen
+const db = await openDocs("little_bowls");   // everyone but approved accounts is sent to Wellfed
 const DRAFT = "bowls-draft-" + db.userId;
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -273,8 +275,9 @@ function week(){
   h+=`<div class="rl">kcal a day</div>`+T.map((t,d)=>`<button class="tot ${S.day===d?'on':''}" id="tt-${d}" data-act="day" data-d="${d}">${t[0]?N(t[0]):'0'}</button>`).join('')+'</div>';
   const o=L.on(S.day).sort((a,b)=>Object.keys(SLOT).indexOf(a.slot)-Object.keys(SLOT).indexOf(b.slot)),t=T[S.day];
   h+=`<div class="day"><h2>${dayName(S.day,1)}: ${N(t[0])} kcal</h2><div class="mac" style="margin:4px 0 12px">${macLine(t)}</div>${o.map(m=>mealRow(m,SLOT[m.slot]+', '+range(L.at[m.id]).toLowerCase().replace(/\b(mon|tue|wed|thu|fri|sat|sun)\b/g,x=>x[0].toUpperCase()+x.slice(1)))).join('')||'<p>Nothing planned this day.</p>'}</div>`;
+  if(act.length)h+=`<button class="main" id="send" data-act="send" style="margin-top:14px">Send week to Wellfed</button>`;
   const open=['breakfast','lunch','dinner'].filter(s=>free(s)).concat(M.some(m=>m.slot==='snack'&&m.days)?[]:['snack']);
-  if(open.length)h+=`<h3>Still open</h3><div class="two">${open.map((s,i)=>`<button class="${i?'mint':'main'}" id="o-${s}" data-act="fill" data-v="${s}">Add ${PL[s]}${s==='snack'?'':` (${free(s)} day${free(s)>1?'s':''})`}</button>`).join('')}</div>`;
+  if(open.length)h+=`<h3>Still open</h3><div class="two">${open.map((s,i)=>`<button class="${i||act.length?'mint':'main'}" id="o-${s}" data-act="fill" data-v="${s}">Add ${PL[s]}${s==='snack'?'':` (${free(s)} day${free(s)>1?'s':''})`}</button>`).join('')}</div>`;
   const B=need().filter(e=>e.f.share);
   if(B.length)h+=`<h3>This week's batches</h3><div class="half">${B.map(e=>`<button class="row" id="wb-${esc(e.f.id)}" data-act="batch" data-id="${esc(e.f.id)}">${pic(icon(e.f),58)}<span><strong>${esc(e.f.n)}</strong><small>${esc(Cap(and(e.f.what)))}</small></span><small>Change</small></button>`).join('')}</div>`;
   const later=M.filter(m=>!L.at[m.id]);
@@ -358,9 +361,27 @@ async function saveBatch(){const F=form,n=$('b-name').value.trim();if(!n)return 
   const now={parts:F.parts,oil:F.oil||0},past=[now,...(F.past||[])].filter((c,i,a)=>a.findIndex(y=>sigOf(y)===sigOf(c))===i).slice(0,9),id=F.id||'b-'+uid(),isNew=!F.id;
   if(!await write(id,{k:'batch',n,...now,past}))return;$('dlg').close();if(isNew&&S.tab==='build'){dr.items.push(mkItem(id));pop()}render();toast(isNew?n+' added':n+': '+and(food(id).what))}
 
+/* ---------- send the week to Wellfed ---------- */
+const isoDay=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+/* The plan only knows weekdays, so sending asks which calendar week. n = 0 is the week that contains today. */
+const weekDates=n=>{const t=new Date(),back=(t.getDay()-plan0().start+7)%7;return[...Array(7).keys()].map(i=>new Date(t.getFullYear(),t.getMonth(),t.getDate()-back+n*7+i))};
+const sayDay=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const weekItems=n=>{const L=layout(meals()),t1=x=>+x.toFixed(1);return weekDates(n).map((d,i)=>({d,kcal:L.on(i).reduce((a,m)=>a+macros(m)[0],0),items:Object.keys(SLOT).flatMap(s=>L.on(i,s)).map(m=>{const v=macros(m),date=isoDay(d);return{id:planId(date,m.id),date,meal:SLOT[m.slot],name:nameOf(m),kcal:Math.round(v[0]),protein:t1(v[1]),carbs:t1(v[2]),fat:t1(v[3])}})}))};
+function openSend(n){form={kind:'send',n};const W=weekItems(n),c=W.reduce((a,x)=>a+x.items.length,0);
+  $('dlg').innerHTML=`<form id="form" novalidate><button type="button" class="x" id="fx" data-act="close" aria-label="Close">×</button><h2 id="dt">Send to Wellfed</h2><p>These show up in Wellfed as planned. They count toward a day once you log them there.</p>
+  <div class="seg" role="group" aria-label="Which week" style="background:var(--butter)">${[0,1].map(k=>{const D=weekDates(k);return `<button type="button" id="sw-${k}" data-act="sendweek" data-n="${k}" aria-pressed="${n===k}">${k?'Next week':'This week'}<small style="display:block;font-weight:500">${sayDay(D[0])} to ${sayDay(D[6])}</small></button>`}).join('')}</div>
+  <div>${W.map(({d,kcal,items})=>`<p style="display:flex;justify-content:space-between;gap:12px;padding:5px 0"><b>${DAY[d.getDay()].slice(0,3)}, ${sayDay(d)}</b><span class="soft">${items.length?`${items.length} meal${items.length>1?'s':''}, ${N(kcal)} kcal`:'Nothing planned'}</span></p>`).join('')}</div>
+  <p class="soft">Sending again replaces the plan for that week. Meals you already logged stay logged.</p><p class="err" id="err" role="alert" hidden></p><button class="main" id="s-go">Send ${c} meal${c>1?'s':''}</button></form>`;
+  if(!$('dlg').open)$('dlg').showModal()}
+async function sendWeek(){const W=weekItems(form.n),items=W.flatMap(x=>x.items),b=$('s-go');b.disabled=true;
+  try{await sendPlan(supabase,db.userId,isoDay(W[0].d),isoDay(W[6].d),items)}catch(e){console.error(e);if($('s-go')===b){b.disabled=false;err('That did not send. Check your connection and try again.')}return}
+  if($('s-go')!==b)return toast('Week sent to Wellfed');
+  $('form').innerHTML=`<button type="button" class="x" id="fx" data-act="close" aria-label="Close">×</button><h2 id="dt">Sent to Wellfed</h2><p role="status">${items.length} meal${items.length>1?'s':''} planned for ${sayDay(W[0].d)} to ${sayDay(W[6].d)}. Each day's meals are waiting on Today in Wellfed.</p><a class="main" id="s-open" href="/well-fed/#today" style="display:grid;place-items:center;min-height:50px;border-radius:25px;font-weight:700;text-decoration:none">Open Wellfed</a>`;$('s-open').focus()}
+
 /* ---------- actions ---------- */
 const pop=()=>{$('dish').classList.remove('pop');void $('dish').offsetWidth;$('dish').classList.add('pop')};
 const ACT={
+  send:()=>openSend(0),sendweek:b=>{openSend(+b.dataset.n);$('sw-'+b.dataset.n).focus()},
   batch:b=>{const id=b.dataset.id,it=dr.items.find(i=>i.f===id),x=clean(base(id,it));openBatch({kind:'batch',id,n:x.n,parts:x.parts,oil:x.oil||0,past:x.past||[]})},
   newbatch:()=>openBatch({kind:'batch',n:'',parts:[],oil:0,past:[]}),
   bpart:b=>{const n=+b.dataset.n,p=form.parts[n];p.p=Math.min(9,p.p+ +b.dataset.d);if(p.p<1)form.parts.splice(n,1);redraw()},
@@ -397,9 +418,9 @@ $('mname').addEventListener('input',e=>{dr.name=e.target.value;keep()});
 $('q').addEventListener('focus',loadBig);$('q').addEventListener('input',()=>{loadBig();picker()});
 $('week').addEventListener('change',e=>{if(e.target.id==='first')write('plan',{...plan0(),start:+e.target.value})});
 $('prep').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;const p=plan0(),done={...p.done};e.target.checked?done[id]=Math.round(+e.target.dataset.g):delete done[id];write('plan',{...p,done})});
-$('dlg').addEventListener('submit',e=>{e.preventDefault();form?.kind==='batch'?saveBatch():saveFood()});
+$('dlg').addEventListener('submit',e=>{e.preventDefault();({batch:saveBatch,send:sendWeek}[form?.kind]||saveFood)()});
 $('dlg').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='b-q')e.preventDefault()});
-$('dlg').addEventListener('input',e=>{if(form?.kind==='batch'){if(e.target.id==='b-name')form.n=e.target.value;if(e.target.id==='b-q'){form.q=e.target.value;bpick()}return}if(e.target.id==='e-serv'&&!form.nw&&!form.typed){const g=num(e.target.value),f=food(form.id,dr.items.find(i=>i.f===form.id));if(g>0)FL.forEach(([k],i)=>$('e-'+k).value=r1(f.v[i]*g/100))}else if(/^e-(kcal|[pcfb])$/.test(e.target.id))form.typed=true;hint()});
+$('dlg').addEventListener('input',e=>{if(form?.kind==='send')return;if(form?.kind==='batch'){if(e.target.id==='b-name')form.n=e.target.value;if(e.target.id==='b-q'){form.q=e.target.value;bpick()}return}if(e.target.id==='e-serv'&&!form.nw&&!form.typed){const g=num(e.target.value),f=food(form.id,dr.items.find(i=>i.f===form.id));if(g>0)FL.forEach(([k],i)=>$('e-'+k).value=r1(f.v[i]*g/100))}else if(/^e-(kcal|[pcfb])$/.test(e.target.id))form.typed=true;hint()});
 $('dlg').addEventListener('close',()=>{form=null});
 try{const x=JSON.parse(localStorage.getItem(DRAFT));if(x&&SLOT[x.slot]&&Array.isArray(x.items)&&x.items.every(i=>i&&i.f&&i.q>=0))dr={...blank(x.slot),...x}}catch{}
 render();connect();

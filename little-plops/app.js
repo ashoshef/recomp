@@ -1,6 +1,6 @@
 import { openDocs } from "/shared/session.js";
 
-const db = await openDocs("little_plops");   // sends signed-out visitors to the start screen
+const db = await openDocs("little_plops");   // everyone but approved accounts is sent to Wellfed
 const WHO = "plops-who-" + db.userId;
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');

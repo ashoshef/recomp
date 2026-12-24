@@ -206,6 +206,8 @@ button,input,select{font:inherit;color:inherit}
 .entry-details b{font-weight:600}
 .entry-actions{display:flex;gap:4px;flex:0 0 auto;opacity:.75;transition:opacity .15s}
 .entry:hover .entry-actions,.entry:focus-within .entry-actions{opacity:1}
+.planned-card{border:2px dashed color-mix(in srgb,var(--accent) 35%,transparent);box-shadow:none}
+.planned-card .entry-actions{opacity:1;align-items:center}
 .tag{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--surface-2);border-radius:var(--pill);padding:1px 8px;margin-left:6px;vertical-align:1px}
 
 /* ============ Side ============ */
@@ -313,7 +315,7 @@ button,input,select{font:inherit;color:inherit}
   .layout{grid-template-columns:minmax(0,1fr);gap:14px}
   .col-main,.col-side{display:contents}
   .layout .card + .card,.layout .macros{margin:0}
-  .hero{order:1}.macros{order:2}.insight{order:3}.log-card{order:4}.add-card{order:5}.weight-card{order:6}
+  .hero{order:1}.macros{order:2}.planned-card,.insight{order:3}.log-card{order:4}.add-card{order:5}.weight-card{order:6}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:640px){

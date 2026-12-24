@@ -1,4 +1,6 @@
 import { supabase as realDb } from "/shared/supabase.js";
+import { hasPrivateApps } from "/shared/access.js";
+import { readPlan, removePlanned, planRequestId } from "/shared/plan.js";
 import { initChat } from "./chat.js";
 import { createDemoBackend, demoCoachReply, DEMO_USER } from "./demo.js";
 import { leafBurst, replay, pick, SAVED, enterApp } from "./whimsy.js";
@@ -33,6 +35,8 @@ const state = {
   fresh: new Set(),       // entry ids that just appeared (for the slide-in)
   metSeen: {},            // date -> was the protein target met on the last render
   tab: "coach",
+  planned: [],        // meals sent over from Little Bowls (only for accounts with the private apps)
+  privateApps: false,
 };
 
 /* ------------------------------------------------------------------
@@ -133,6 +137,12 @@ $("authForm").addEventListener("submit", async (e) => {
       if (result.error) throw result.error;
       if (result.data.session) {
         state.user = result.data.user;
+        // Accounts with the private apps land on the start screen, or back on the page that asked them to sign in.
+        if (await canOpenPrivateApps()) {
+          const next = new URLSearchParams(location.search).get("next");
+          location.href = ["/little-bowls/", "/little-plops/"].includes(next) ? next : "/";
+          return;
+        }
         await enterApp(startApp, document.querySelector(".auth .brand-mark"));
       }
     } catch (err) {
@@ -175,7 +185,7 @@ async function refresh() {
   const start = addDays(state.selectedDate < end ? state.selectedDate : end, -HISTORY_DAYS);
   document.body.classList.add("loading");
   try {
-    const [food, weights] = await Promise.all([
+    const [food, weights, planned] = await Promise.all([
       db.from("food_entries").select("*")
         .eq("user_id", state.user.id)
         .gte("consumed_on", start).lte("consumed_on", end)
@@ -185,12 +195,15 @@ async function refresh() {
         .eq("user_id", state.user.id)
         .gte("measured_on", addDays(start, -7)).lte("measured_on", end)
         .order("measured_on"),
+      // A plan problem should never take down the food log either.
+      state.privateApps ? readPlan(db, state.user.id, start, end).catch((err) => { console.warn("meal_plan:", err); return state.planned; }) : [],
     ]);
     if (food.error) throw food.error;
     const known = new Set(state.entries.map((e) => String(e.id)));
     state.entries = food.data || [];
     state.fresh = state.loaded ? new Set(state.entries.filter((e) => !known.has(String(e.id))).map((e) => String(e.id))) : new Set();
     state.loaded = true;
+    state.planned = planned;
     // A weight problem should never take down the food log.
     state.weights = weights.error ? [] : (weights.data || []);
     state.weightError = weights.error ? weights.error.message : null;
@@ -209,11 +222,17 @@ async function startDemo(fromEl) {
   $("demoBannerText").innerHTML = sample ? "<b>Demo mode</b> · sample data, nothing is saved. Refresh to reset." : "<b>Demo mode</b> · a blank slate to play with. Nothing is saved; refresh to reset.";
   $("demoBanner").classList.remove("hidden");
   $("signOut").textContent = "Exit demo";
-  $("homeBtn").classList.add("hidden");   // the demo stands alone (it is embedded in a portfolio)
   await enterApp(startApp, fromEl);
 }
 
+// False for testers and the demo, and when the check itself fails: Wellfed must never depend on it.
+async function canOpenPrivateApps() {
+  if (state.demo) return false;
+  try { return await hasPrivateApps(realDb, state.user.id); } catch (err) { console.warn("app_access:", err); return false; }
+}
+
 async function startApp() {
+  const access = canOpenPrivateApps();
   $("auth").classList.add("hidden");
   $("app").classList.remove("hidden");
   $("accountEmail").textContent = state.user.email || "Signed in";
@@ -226,6 +245,9 @@ async function startApp() {
     if (insertError) throw insertError;
     state.settings = { ...DEFAULT_SETTINGS, ...stripNulls(created) };
   }
+  state.privateApps = await access;
+  $("homeBtn").classList.toggle("hidden", !state.privateApps);
+  if (state.privateApps && location.hash === "#today") switchTab("today");   // arriving from Little Bowls
   fillTargetsForm();
   startCoach().catch(() => {});   // resume the latest coach conversation / first-time intro; never blocks the dashboard
   await refresh();
@@ -272,6 +294,7 @@ document.addEventListener("click", (e) => {
 function render() {
   renderDatebar();
   renderSummary();
+  renderPlanned();
   renderLog();
   renderWeightCard();
   renderHistory();
@@ -370,6 +393,57 @@ function renderLog() {
   $("meals").innerHTML = html || `<div class="empty"><svg class="empty-bowl" viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><path d="M10 34H54A22 22 0 0 1 10 34Z" style="fill:var(--surface-2);stroke:var(--line)" stroke-width="2"/><path class="leaf-bob" d="M32 33C31 25 26 20 19 20 19 27 24 33 32 33Z" fill="#f6c453"/></svg><p>${state.selectedDate === today() ? "Nothing in the bowl yet. What are we eating?" : "Nothing logged this day. Empty bowl energy."}</p></div>`;
   $("clearDay").classList.toggle("hidden", !items.length);
 }
+
+/* ---------- Planned meals (sent from Little Bowls) ---------- */
+const plannedOn = (iso) => {
+  const logged = new Set(state.entries.map((e) => e.client_request_id).filter(Boolean));
+  return state.planned.filter((p) => p.date === iso && !logged.has(planRequestId(p.id)))
+    .sort((a, b) => MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal));
+};
+function renderPlanned() {
+  const items = plannedOn(state.selectedDate);
+  $("plannedCard").classList.toggle("hidden", !items.length);
+  $("logPlanned").classList.toggle("hidden", items.length < 2);
+  $("planned").innerHTML = items.map((p) => `<div class="entry">
+    <div class="entry-main">
+      <div class="entry-name">${esc(p.name)}</div>
+      <div class="entry-details">${esc(p.meal)} · <b>${kcal(p.kcal)} kcal</b> · P ${fmt(p.protein)} · C ${fmt(p.carbs)} · F ${fmt(p.fat)}</div>
+    </div>
+    <div class="entry-actions">
+      <button class="btn primary small" data-log="${esc(p.id)}" type="button" aria-label="Log ${esc(p.name)}">Log</button>
+      <button class="icon-btn sm" data-skip="${esc(p.id)}" type="button" aria-label="Skip ${esc(p.name)}" title="Skip">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>`).join("");
+}
+async function logPlanned(items) {
+  let failed = null;
+  for (const p of items) {
+    const row = {
+      user_id: state.user.id, consumed_on: p.date, meal: p.meal, description: p.name,
+      calories: p.kcal, protein_g: p.protein, carbs_g: p.carbs, fat_g: p.fat,
+      source: "little bowls", client_request_id: planRequestId(p.id),
+    };
+    let { error } = await db.from("food_entries").insert(row);
+    if (error?.code === "23514") ({ error } = await db.from("food_entries").insert({ ...row, source: "dashboard" }));   // source limited to known values
+    if (error && error.code !== "23505") { failed = error; break; }   // 23505: already logged (double tap, other device)
+  }
+  await refresh();
+  if (failed) toast(failed.message, true); else toast(pick(SAVED));
+}
+$("planned").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-log],[data-skip]");
+  const p = button && state.planned.find((x) => x.id === (button.dataset.log || button.dataset.skip));
+  if (!p) return;
+  busy(button, async () => {
+    if (button.dataset.log) return logPlanned([p]);
+    await removePlanned(db, state.user.id, [p.id]);
+    await refresh();
+    toast("Skipped");
+  }).catch((err) => toast(err.message, true));
+});
+$("logPlanned").addEventListener("click", (e) => busy(e.currentTarget, () => logPlanned(plannedOn(state.selectedDate))).catch((err) => toast(err.message, true)));
 
 function mealBlock(name, group) {
   const z = sums(group);

@@ -62,7 +62,6 @@
       </div>
     </aside>
     <p class="footnote">Private to your account · synced across devices</p>
-    <p class="footnote"><a class="link" href="/">All apps</a></p>
   </div>
 </section>
 
@@ -74,7 +73,7 @@
   </div>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="icon-btn home-btn" id="homeBtn" href="/" aria-label="All apps"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 11L12 4L20 11V19Q20 20 19 20H15V14H9V20H5Q4 20 4 19Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></a>
+      <a class="icon-btn home-btn hidden" id="homeBtn" href="/" aria-label="All apps"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 11L12 4L20 11V19Q20 20 19 20H15V14H9V20H5Q4 20 4 19Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></a>
       <div class="brand"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#e0573f"/><path d="M13 33H51A19 19 0 0 1 13 33Z" fill="#fff8ec"/><path d="M32 31C31 22 25 17 17 17 17 25 23 31 32 31Z" fill="#f6c453" class="leaf l1"/><path d="M32 31C33 20 39 14 48 14 48 23 41 30 32 31Z" fill="#21513d" class="leaf l2"/></svg><span class="brand-text">wellfed</span></div>
 
       <nav class="tabs" role="tablist" aria-label="Sections">
@@ -156,6 +155,14 @@
               <div class="bar"><div class="bar-fill" id="fBar"></div></div>
               <div class="macro-sub" id="fLeft"></div>
             </div>
+          </div>
+
+          <div class="card planned-card hidden" id="plannedCard">
+            <div class="card-title">
+              <h2>Planned</h2>
+              <button class="btn small" id="logPlanned" type="button">Log all</button>
+            </div>
+            <div id="planned"></div>
           </div>
 
           <div class="card log-card">

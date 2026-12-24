@@ -1,12 +1,16 @@
 WELLFED, LITTLE BOWLS, LITTLE PLOPS — NETLIFY DEPLOY
 
 THREE APPS, ONE SITE, ONE SIGN-IN
-  /               start screen (index.html, home.css, home.js)
+  /               start screen (index.html, home.css, home.js), private
   /well-fed/      Wellfed food log and coach (well-fed/index.html + app.js, chat.js, styles.css ... in the repo root)
-  /little-bowls/  meal prep planner
-  /little-plops/  poop and helper log
+  /little-bowls/  meal prep planner, private
+  /little-plops/  poop and helper log, private
   shared/         Supabase client, session check and document store used by all of them
 Little Bowls and Little Plops store one JSON document per item in the app_documents table, private to each account.
+PRIVATE means only accounts listed in the app_access table; the database enforces it. Everyone else is sent to /well-fed/.
+To add an account: insert into public.app_access (user_id) select id from auth.users where email = 'them@example.com';
+Little Bowls > Week > "Send week to Wellfed" stores planned meals (app_documents, app = 'meal_plan'). Wellfed lists them
+under Today > Planned; logging one creates a normal food entry.
 Old demo links (/?demo, /?demo=sample) forward to /well-fed/.
 
 This is a static web app that uses your Supabase project for authentication and data storage.
@@ -18,6 +22,7 @@ DEPLOY (Git-connected or Netlify CLI; drag-and-drop does NOT deploy functions)
    supabase/migrations/20261216000000_wellfed_onboarding.sql
    supabase/migrations/20261216010000_tester_requests.sql
    supabase/migrations/20261224000000_app_documents.sql
+   supabase/migrations/20261224010000_private_apps_and_meal_plan.sql
 2. Push this repo and connect it in Netlify (Add new project > Import from Git), or run
    `npm i -g netlify-cli && netlify login && netlify deploy --prod`.
    netlify.toml publishes the repo root and bundles netlify/functions/chat.mjs (npm install runs automatically).

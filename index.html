@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#fff8ec">
-<title>Wellfed, Little Bowls, Little Plops</title>
+<title>Home</title>
 <script>
 // Wellfed used to live at this address. Keep old demo links (/?demo, /?demo=sample) working.
 if (new URLSearchParams(location.search).has("demo")) location.replace("/well-fed/" + location.search);
@@ -15,30 +15,18 @@ if (new URLSearchParams(location.search).has("demo")) location.replace("/well-fe
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Mochiy+Pop+One&display=swap">
 <link rel="stylesheet" href="/home.css">
 </head>
-<body>
+<body hidden>
 <header>
   <p id="who" role="status"></p>
-  <button id="signIn" type="button" hidden>Sign in</button>
-  <button id="signOut" type="button" hidden>Sign out</button>
+  <button id="signOut" type="button">Sign out</button>
 </header>
 <main>
   <h1 class="sr">Choose an app</h1>
   <a class="app wellfed" href="/well-fed/"><img src="/logo.svg" alt="" width="220" height="220"><span>wellfed</span></a>
-  <a class="app bowls" href="/little-bowls/" data-private><img src="/little-bowls/icon.svg" alt="" width="220" height="220"><span>Little Bowls</span></a>
-  <a class="app plops" href="/little-plops/" data-private><img src="/little-plops/icon.svg" alt="" width="220" height="220"><span>Little Plops</span></a>
+  <a class="app bowls" href="/little-bowls/"><img src="/little-bowls/icon.svg" alt="" width="220" height="220"><span>Little Bowls</span></a>
+  <a class="app plops" href="/little-plops/"><img src="/little-plops/icon.svg" alt="" width="220" height="220"><span>Little Plops</span></a>
 </main>
 
-<dialog id="dlg" aria-labelledby="dlgTitle">
-  <form id="form" novalidate>
-    <button class="x" id="close" type="button" aria-label="Close">×</button>
-    <h2 id="dlgTitle">Sign in</h2>
-    <p>One account for all three. Use your Wellfed email and password.</p>
-    <label>Email<input id="email" type="email" autocomplete="email" autofocus required></label>
-    <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
-    <p class="err" id="err" role="alert" hidden></p>
-    <button class="go" id="submit" type="submit">Sign in</button>
-  </form>
-</dialog>
 <script type="module" src="/home.js"></script>
 </body>
 </html>
