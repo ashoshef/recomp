@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Little Bowls</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/little-bowls/icon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+<style>
+/* Sister app to Little Plops: same type and shapes. Butter leads, mint supports, blueberry is the accent. One pastel palette in both themes. */
+:root{color-scheme:light;--butter:#ffe9a6;--cream:#fffcf2;--mint:#c8eddc;--pink:#ffdbe2;--ink:#372c4b;--soft:#6b5f7e;--berry:#4d49ab;--line:#e6dcc0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--cream);color:var(--ink);font:500 16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",ui-rounded,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Mochiy Pop One","M PLUS Rounded 1c",ui-rounded,sans-serif;font-weight:400;line-height:1.2;margin:0}
+h3{font-size:16px;margin:24px 0 8px}p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:22px;padding:8px 16px;font-weight:700}
+button:disabled{opacity:.4;cursor:default}img{display:block;max-width:100%}
+input,select{font-size:16px;min-height:44px;border:2px solid var(--line);border-radius:16px;padding:6px 12px;background:#fff;width:100%}
+:focus-visible{outline:3px solid var(--berry);outline-offset:2px}
+.wrap{max-width:1040px;margin:auto;padding-inline:16px}
+.main{background:var(--berry);color:#fff}.mint{background:var(--mint)}.plain{background:#fff;border:2px solid var(--line)}
+.seg{display:flex;background:#ffffff99;border-radius:24px;padding:4px;max-width:440px}.seg button{flex:1;padding:6px 8px}.seg button[aria-pressed=true]{background:#fff;box-shadow:0 0 0 3px var(--berry)}
+.soft{color:var(--soft);font-size:14px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body hidden>
+
+<style>
+#notice{background:var(--pink);padding:10px 0}
+.cloth{background-color:var(--butter);background-image:linear-gradient(90deg,#ffffff66 50%,transparent 50%),linear-gradient(#ffffff66 50%,transparent 50%);background-size:44px 44px;padding:14px 0 22px}
+.cloth h1{font-size:20px;margin-bottom:10px}
+.stage{display:grid;justify-items:center;gap:12px}
+#dish{width:min(68vw,320px);aspect-ratio:1;filter:drop-shadow(0 7px 0 #37304a26)}
+#dish.pop{animation:pop .35s}@keyframes pop{40%{transform:scale(1.04)}}
+.stage .seg{width:200px}
+.sum{background:var(--mint);padding:14px 0}
+.sum .wrap{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center}
+.sum .big{font-size:34px}.sum .big small{font:700 15px "M PLUS Rounded 1c",sans-serif}
+.mac{display:flex;flex-wrap:wrap;gap:2px 14px;font-weight:700}.mac span{white-space:nowrap}.mac b{font-weight:800;font-size:18px}
+#sofar{grid-column:1/-1;font-size:15px}
+</style>
+<div id="notice" role="status" hidden><div class="wrap"></div></div>
+<section id="t-build">
+<header class="cloth"><div class="wrap">
+<h1 id="btitle">Little Bowls</h1>
+<div class="seg" id="slots" role="group" aria-label="Meal"></div>
+<div class="stage" style="margin-top:16px"><img id="dish" alt="Your bowl" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Ccircle cx='150' cy='150' r='146' fill='%23a9dcc8'/%3E%3Ccircle cx='150' cy='150' r='126' fill='%23fff8ea'/%3E%3C/svg%3E">
+<div class="seg" role="group" aria-label="Dish"><button id="v-bowl" data-act="vessel" data-v="bowl">Bowl</button><button id="v-plate" data-act="vessel" data-v="plate">Plate</button></div></div>
+</div></header>
+<div class="sum"><div class="wrap"><p class="big"><span id="kcal">0</span> <small>kcal</small></p><div class="mac" id="mac"></div><p id="sofar" hidden></p></div></div>
+
+<style>
+.cols{padding-block:18px 190px}
+#add{margin-top:26px;scroll-margin-top:12px}@media(min-width:860px){#add{margin-top:0}#b-jump{display:none}.cols{display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:start}}
+.ideas{display:grid;gap:8px}.idea{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;text-align:start;background:#fff;border-radius:22px;padding:8px 14px 8px 8px;font-weight:700}
+.item{background:#fff;border-radius:22px;padding:10px;margin-bottom:10px;display:grid;grid-template-columns:50px 1fr 44px;gap:4px 10px;align-items:center}
+.item strong{display:block;line-height:1.25;overflow-wrap:anywhere}
+.item .amt{grid-column:1/-1;display:grid;grid-template-columns:44px 58px 44px 1fr auto;gap:6px}
+.sq{width:44px;padding:0;background:var(--butter);font-size:22px;line-height:1}.amt input{padding:4px;text-align:center;font-weight:700}
+.item .x{width:44px;padding:0;font-size:22px;color:var(--soft)}.amt .ed{background:var(--mint);padding-inline:12px;font-size:14px}
+.cats{display:flex;gap:8px;overflow-x:auto;padding:4px 3px 8px;margin:8px -3px 0}.cats button{flex:none;background:#fff;padding:6px 14px}.cats [aria-pressed=true]{background:var(--butter);box-shadow:0 0 0 3px var(--berry)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.grid button{display:flex;flex-direction:column;align-items:center;gap:4px;background:#fff;border-radius:20px;padding:8px 4px 10px;font-size:13px;line-height:1.2;border:3px solid transparent;overflow-wrap:anywhere}
+.grid [aria-pressed=true]{background:var(--butter);border-color:var(--berry)}
+.hit{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;width:100%;text-align:start;background:#fff;border-radius:18px;padding:6px 12px 6px 6px;margin-bottom:6px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+.src{margin-top:18px}
+.bat{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;background:#fff;border-radius:20px;padding-right:8px;margin-bottom:8px}.bat .hit{margin:0;grid-template-columns:52px 1fr}.bat .hit[aria-pressed=true]{background:var(--butter)}
+</style>
+<div class="wrap cols"><div>
+<label for="mname" style="font-weight:800" id="lname">Name</label><input id="mname" maxlength="60" autocomplete="off" style="margin:6px 0 14px">
+<div id="items"></div>
+</div><div id="add">
+<h2 style="font-size:21px;margin-bottom:10px">Add ingredients</h2>
+<input id="q" type="search" autocomplete="off" placeholder="Search foods" aria-label="Search foods">
+<div class="cats" id="cats" role="group" aria-label="Ingredient groups"></div>
+<div id="pick"></div>
+<button class="plain" id="newfood" data-act="newfood" style="margin-top:12px">Make your own ingredient</button>
+<p class="soft src">Nutrition: USDA National Nutrient Database, Standard Reference 28. USDA has no fiber value for some foods, such as tempeh, and those count as 0. Correct any food from its label with Macros.</p>
+</div></div></section>
+
+<style>
+.head{background-color:var(--butter);padding:20px 0 16px}.head h2{font-size:clamp(28px,7.5vw,40px)}
+.body{padding-block:16px 120px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0 3px;max-width:680px;background:#fff;border-radius:24px;padding:10px 6px}
+.week .d{display:contents}.week .rl{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--soft);padding:6px 4px 0}
+.week button{padding:3px;min-height:46px;border-radius:14px;font-size:13px;line-height:1.2;position:relative;display:grid;place-items:center}
+.week .on{background:var(--butter)}.week .dn{font-weight:800;min-height:44px}.week .tot{font-weight:800;min-height:44px}
+.hole{width:80%;aspect-ratio:1;border:2px dashed #cbbfd8;border-radius:50%;display:grid;place-items:center;color:var(--soft);font-size:16px}
+.week i{position:absolute;right:0;top:0;background:var(--berry);color:#fff;font:700 13px/18px inherit;font-style:normal;min-width:18px;border-radius:9px}
+.day{background:var(--mint);border-radius:24px;padding:16px;margin-top:14px;max-width:680px}.day h2{font-size:20px}
+.row{display:grid;grid-template-columns:58px 1fr auto;gap:12px;align-items:center;width:100%;text-align:start;background:#fff;border-radius:20px;padding:8px 12px 8px 8px;margin-bottom:8px;font-weight:500}
+.row strong{display:block;line-height:1.3}.row span{overflow-wrap:anywhere}.row small{display:block;font-size:14px;color:var(--soft)}
+.two{display:flex;gap:8px;flex-wrap:wrap}.half{max-width:680px}
+.chk{display:grid;grid-template-columns:30px 48px 1fr;gap:10px;align-items:center;background:#fff;border-radius:20px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.chk input{width:26px;height:26px;min-height:0;accent-color:var(--berry);margin:0}.chk strong{display:block;line-height:1.3;font-size:17px}.chk small{display:block;font-size:14px;color:var(--soft);line-height:1.4}
+.chk:has(:checked){background:var(--mint)}.chk:has(:checked) strong{text-decoration:line-through;text-decoration-thickness:2px}
+.batch{background:var(--pink);border-radius:26px;padding:10px;margin-bottom:12px;max-width:680px}.bh{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;margin-bottom:8px}.bh strong{font-size:18px;line-height:1.25}.batch .chk{margin-bottom:6px;padding:7px 12px;grid-template-columns:30px 40px 1fr}.batch .chk:last-child{margin:0}
+.card{background:#fff;border-radius:24px;padding:14px;margin-bottom:12px;display:grid;grid-template-columns:84px 1fr;gap:14px}.card ul{margin:6px 0 0;padding-left:18px}
+@media(min-width:860px){#plist{columns:2;column-gap:24px}#plist>div{break-inside:avoid}}
+</style>
+<section id="t-week" hidden><header class="head"><div class="wrap"><h2>This week</h2><p id="avg"></p></div></header><div class="wrap body" id="week"></div></section>
+<section id="t-prep" hidden><header class="head"><div class="wrap"><h2>Prep list</h2><p id="pfor"></p><div class="seg" role="group" aria-label="Show" style="margin-top:12px"><button id="p-list" data-act="prep" data-v="list">Everything</button><button id="p-meal" data-act="prep" data-v="meal">Per container</button></div></div></header><div class="wrap body" id="prep"></div></section>
+
+<style>
+.dock{position:fixed;inset:auto 0 0;z-index:2;background:var(--cream);border-top:2px solid var(--line)}
+.save{border-bottom:2px solid var(--line);padding:8px 0}.save .wrap{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+.step{display:flex;align-items:center;gap:6px}.step div{text-align:center;width:62px;line-height:1.15;font-weight:800}.step small{display:block;font-size:13px;font-weight:500;color:var(--soft)}
+.save .main{min-height:50px;border-radius:25px;max-width:360px}
+.tabs{display:flex;gap:6px;padding-block:6px;max-width:520px}.tabs button{flex:1;padding:6px}.tabs [aria-pressed=true]{background:var(--butter)}.home{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:#fff;border:2px solid var(--line)}
+#toast{position:fixed;z-index:3;left:50%;bottom:140px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:26px;padding:6px 10px 6px 20px;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 32px);min-height:52px}#toast button{color:var(--butter);text-decoration:underline}
+dialog{border:0;padding:0;color:var(--ink);background:var(--cream);width:min(520px,100%);max-width:100%;max-height:92dvh;border-radius:30px;overflow:auto}dialog::backdrop{background:#372c4b80}
+@media(max-width:600px){dialog{margin:auto 0 0;border-radius:30px 30px 0 0}}
+dialog form{padding:20px 16px 18px;display:grid;gap:14px}dialog h2{font-size:22px;padding-right:50px;overflow-wrap:anywhere}
+dialog .x{position:absolute;right:12px;top:12px;width:44px;padding:0;background:var(--butter);font-size:20px}
+dialog label{font-weight:800;display:grid;gap:4px}.f5{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.arts{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}.arts label{position:relative;cursor:pointer}.arts input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}.arts span{background:#fff;border-radius:16px;padding:4px;border:3px solid transparent}.arts :checked+span{border-color:var(--berry);background:var(--butter)}.arts :focus-visible+span{outline:3px solid var(--berry)}
+.swap{display:flex;gap:8px;overflow-x:auto;padding:3px;margin:-3px}.swap .hit{flex:0 0 220px;margin:0;font-size:14px}.bprev{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center;background:var(--mint);border-radius:22px;padding:10px;font-size:15px}.bp{display:grid;grid-template-columns:40px 1fr 44px 44px;gap:8px;align-items:center;background:#fff;border-radius:18px;padding:6px 8px;margin-bottom:6px;line-height:1.25}.bfoot{position:sticky;bottom:0;background:var(--cream);padding:10px 0;margin-bottom:-18px}.bfoot .main{min-height:50px}
+.hint{background:var(--butter);border-radius:16px;padding:10px 14px;font-size:15px}.err{color:#a3154b;font-weight:700}
+</style>
+<div class="dock"><div class="save" id="save" hidden><div class="wrap"><div class="step"><button class="sq" id="d-less" data-act="days" data-n="-1" aria-label="One day less">−</button><div id="dlab" aria-live="polite"></div><button class="sq" id="d-more" data-act="days" data-n="1" aria-label="One day more">+</button></div><button class="main" id="b-save" data-act="save">Add to week</button></div></div>
+<nav class="wrap tabs" aria-label="Sections"><a class="home" href="/" aria-label="All apps"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 11L12 4L20 11V19Q20 20 19 20H15V14H9V20H5Q4 20 4 19Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg></a><button id="n-build" data-act="tab" data-v="build">Build</button><button id="n-week" data-act="tab" data-v="week">Week</button><button id="n-prep" data-act="tab" data-v="prep">Prep list</button></nav></div>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script type="module" src="/little-bowls/app.js"></script>
+</body></html>
